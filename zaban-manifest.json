@@ -1,0 +1,17 @@
+{
+  "name": "ZABĀN زبان — Contemporary Persian Lab",
+  "short_name": "ZABĀN",
+  "description": "Laboratorio personale di Farsi parlato contemporaneo (Teherani)",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F5F3EE",
+  "theme_color": "#F5F3EE",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%236E2C3B'/%3E%3Cpath d='M47 115C64 115 73 65 91 65C109 65 114 106 133 106' stroke='%23F5F3EE' stroke-width='11' stroke-linecap='round' fill='none'/%3E%3Crect x='91' y='34' width='22' height='22' rx='4' transform='rotate(45 91 34)' fill='%235AA9C9'/%3E%3Ccircle cx='50' cy='65' r='9' fill='%23F5F3EE' fill-opacity='0.75'/%3E%3C/svg%3E",
+      "sizes": "180x180",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
