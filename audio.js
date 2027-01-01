@@ -6,6 +6,8 @@
 
 let externalAudioPack = {};
 let externalPackStatus = 'loading'; // 'loading' | 'ready' | 'missing'
+let externalPackPromise = Promise.resolve();
+const PACK_CACHE_KEY = '__zaban_pack_v2__';
 
 export function getOfflinePackStatus() {
   return { status: externalPackStatus, count: Object.keys(externalAudioPack).length };
@@ -63,14 +65,47 @@ export async function getCachedAudioCount() {
   try {
     const db = await openAudioDB();
     return await new Promise((resolve) => {
+      let count = 0;
       const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).count();
-      req.onsuccess = () => resolve(Number(req.result || 0));
+      const req = tx.objectStore(IDB_STORE).openCursor();
+      req.onsuccess = (ev) => {
+        const cursor = ev.target.result;
+        if (!cursor) return resolve(count);
+        if (cursor.value instanceof Blob) count += 1;
+        cursor.continue();
+      };
       req.onerror = () => resolve(0);
     });
   } catch (e) {
     return audioCache.size;
   }
+}
+
+export async function exportGeneratedAudioPack() {
+  const db = await openAudioDB();
+  return await new Promise((resolve, reject) => {
+    const clips = {};
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const req = tx.objectStore(IDB_STORE).openCursor();
+    req.onsuccess = async (ev) => {
+      const cursor = ev.target.result;
+      if (!cursor) return resolve({ clips, count: Object.keys(clips).length });
+      if (typeof cursor.key === 'string' && cursor.value instanceof Blob) {
+        try {
+          const bytes = new Uint8Array(await cursor.value.arrayBuffer());
+          let binary = '';
+          const chunkSize = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+          }
+          clips[cursor.key] = btoa(binary);
+        } catch (e) {}
+      }
+      cursor.continue();
+    };
+    req.onerror = () => reject(req.error || new Error('audio-export-failed'));
+    tx.onerror = () => reject(tx.error || new Error('audio-export-failed'));
+  });
 }
 
 export function isTtsInCooldown() {
@@ -356,52 +391,63 @@ export async function transcribeWithGemini(base64, mimeType, apiKey) {
 
 let activeUtterance = null;
 
-// Pre-hydrate saved IndexedDB audio clips + external ./zaban-audio-pack.json in background
-// so index.html stays lean (~402 KB) while all 90 core clips work 100% offline after first load!
-(async function hydrateAudioCache() {
+// Restore generated clips and the shared pack. v2 prevents stale IndexedDB pack copies.
+externalPackPromise = (async function hydrateAudioCache() {
+  let currentPackFound = false;
+  let legacyPack = null;
   try {
     const db = await openAudioDB();
     await new Promise((resolve) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.openCursor();
+      const req = tx.objectStore(IDB_STORE).openCursor();
       req.onsuccess = (ev) => {
         const cursor = ev.target.result;
-        if (cursor) {
-          if (cursor.key === '__zaban_pack_v1__' && cursor.value && typeof cursor.value === 'object') {
-            externalAudioPack = cursor.value;
-            externalPackStatus = 'ready';
-          } else if (!audioCache.has(cursor.key) && cursor.value instanceof Blob) {
-            audioCache.set(cursor.key, URL.createObjectURL(cursor.value));
-          }
-          cursor.continue();
-        } else {
-          resolve();
+        if (!cursor) return resolve();
+        if (cursor.key === PACK_CACHE_KEY && cursor.value && typeof cursor.value === 'object') {
+          externalAudioPack = cursor.value;
+          externalPackStatus = 'ready';
+          currentPackFound = true;
+        } else if (cursor.key === '__zaban_pack_v1__' && cursor.value && typeof cursor.value === 'object') {
+          legacyPack = cursor.value;
+        } else if (!audioCache.has(cursor.key) && cursor.value instanceof Blob) {
+          audioCache.set(cursor.key, URL.createObjectURL(cursor.value));
         }
+        cursor.continue();
       };
       req.onerror = () => resolve();
     });
   } catch (e) {}
 
-  if (externalPackStatus !== 'ready' && typeof fetch !== 'undefined') {
-    try {
-      const res = await fetch('./zaban-audio-pack.json', { cache: 'force-cache' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && typeof data === 'object' && Object.keys(data).length > 0) {
-          externalAudioPack = data;
-          externalPackStatus = 'ready';
-          idbPutAudio('__zaban_pack_v1__', data); // persist pack offline in IndexedDB!
-          return;
-        }
+  // Keep the previous offline pack available while refreshing it for this cache version.
+  if (!currentPackFound && legacyPack) {
+    externalAudioPack = legacyPack;
+    externalPackStatus = 'ready';
+  }
+  if (currentPackFound || typeof fetch === 'undefined') return;
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  try {
+    const res = await fetch('./zaban-audio-pack.json', {
+      cache: 'no-cache',
+      ...(controller ? { signal: controller.signal } : {})
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && typeof data === 'object' && Object.keys(data).length > 0) {
+        externalAudioPack = data;
+        externalPackStatus = 'ready';
+        await idbPutAudio(PACK_CACHE_KEY, data);
+        return;
       }
-      externalPackStatus = 'missing';
-    } catch (e) {
-      if (externalPackStatus !== 'ready') externalPackStatus = 'missing';
     }
+    if (!legacyPack) externalPackStatus = 'missing';
+  } catch (e) {
+    if (!legacyPack) externalPackStatus = 'missing';
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 })();
-
 export function speakLocalPersian(cleanFa, localVoice, onPlayState) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     return { ok: false, mode: 'no-speech-synth' };
@@ -433,6 +479,11 @@ export async function playPersianAudio(faText, apiKey, onStatus, onError, onPlay
   if (!faText) return { ok: false, mode: 'empty' };
   const cleanFa = faText.trim();
   stopActiveAudio();
+
+  if (externalPackStatus === 'loading') {
+    if (!isAutoPlay && onStatus) onStatus('Caricamento del pacchetto audio…');
+    await externalPackPromise;
+  }
 
   const playUrl = async (wavUrl, mode) => {
     const audio = sharedAudioEl || new Audio();
