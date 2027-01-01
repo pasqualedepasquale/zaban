@@ -1,0 +1,17 @@
+{
+  "name": "zaban-tehran-spoken-lab",
+  "version": "2.4.0",
+  "private": true,
+  "description": "ZABĀN — Contemporary Tehran Persian learning PWA",
+  "scripts": {
+    "build": "python build.py"
+  },
+  "dependencies": {
+    "lucide-react": "0.468.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}
