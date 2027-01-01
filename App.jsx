@@ -32,7 +32,7 @@ function buildSupplementalLexicon() {
   return dedupeLexicon(entries);
 }
 
-const SUPPLEMENTAL_LEXICON = buildSupplementalLexicon();
+let SUPPLEMENTAL_LEXICON = [];
 const M_LABELS = ['Da ripassare', 'In corso', 'Acquisito'];
 const LEVELS = [
   { num: 1, name: 'Fondamenta', desc: 'SOV, presente/passato, negazione e frasi base' },
@@ -160,6 +160,8 @@ const LETTER_CONTEXT_NOTES = {
     ]
   }
 };
+
+SUPPLEMENTAL_LEXICON = buildSupplementalLexicon();
 
 function norm(s) {
   return (s || '')
