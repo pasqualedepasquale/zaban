@@ -83,31 +83,36 @@ export async function getCachedAudioCount() {
 
 export async function exportGeneratedAudioPack() {
   const db = await openAudioDB();
-  return await new Promise((resolve, reject) => {
-    const clips = {};
+  const records = await new Promise((resolve, reject) => {
+    const items = [];
     const tx = db.transaction(IDB_STORE, 'readonly');
     const req = tx.objectStore(IDB_STORE).openCursor();
-    req.onsuccess = async (ev) => {
+    req.onsuccess = (ev) => {
       const cursor = ev.target.result;
-      if (!cursor) return resolve({ clips, count: Object.keys(clips).length });
+      if (!cursor) return resolve(items);
       if (typeof cursor.key === 'string' && cursor.value instanceof Blob) {
-        try {
-          const bytes = new Uint8Array(await cursor.value.arrayBuffer());
-          let binary = '';
-          const chunkSize = 0x8000;
-          for (let i = 0; i < bytes.length; i += chunkSize) {
-            binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-          }
-          clips[cursor.key] = btoa(binary);
-        } catch (e) {}
+        items.push([cursor.key, cursor.value]);
       }
       cursor.continue();
     };
     req.onerror = () => reject(req.error || new Error('audio-export-failed'));
     tx.onerror = () => reject(tx.error || new Error('audio-export-failed'));
   });
-}
 
+  const clips = {};
+  for (const [key, blob] of records) {
+    try {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      clips[key] = btoa(binary);
+    } catch (e) {}
+  }
+  return { clips, count: Object.keys(clips).length };
+}
 export function isTtsInCooldown() {
   try {
     const until = Number(localStorage.getItem(TTS_COOLDOWN_KEY) || 0);
