@@ -26,7 +26,10 @@ function buildSupplementalLexicon() {
     if (!word?.fa || !word?.spoken) return;
     entries.push({ id: 'ref_' + Array.from(word.fa).map((ch) => ch.codePointAt(0).toString(16)).join('_'), ctx, lvl: 1, spoken: word.spoken, phon: word.phon || '', std: word.spoken, fa: word.fa, it: word.it || '', lit: word.lit || 'Esempio di lettura dell’alfabeto persiano.', mastery: 0 });
   };
-  ALPHABET_FAMILIES.forEach((family) => family.letters.forEach((letter) => add({ fa: letter.exFa, spoken: letter.exTrans, it: letter.exIt }, 'alfabeto')));
+  ALPHABET_FAMILIES.forEach((family) => family.letters.forEach((letter) => {
+    const matchingDrill = READING_DRILLS.find((entry) => entry.fa === letter.exFa);
+    add({ fa: letter.exFa, spoken: letter.exTrans, it: letter.exIt }, matchingDrill?.ctx || 'alfabeto');
+  }));
   READING_DRILLS.forEach((word) => add({ fa: word.fa, spoken: word.trans, phon: word.phon, it: word.it }, word.ctx || 'alfabeto'));
   Object.values(LETTER_CONTEXT_NOTES).forEach((note) => (note.examples || []).forEach((word) => add({ fa: word.fa, spoken: word.spoken, phon: word.phon, it: word.it }, 'alfabeto')));
   return dedupeLexicon(entries);
