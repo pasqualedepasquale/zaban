@@ -13,10 +13,10 @@ import {
   audioTurnWithGemini, lookupWordWithGemini, stopActiveAudio, unlockAudioForIOS,
   startMicRecording, stopMicRecording, transcribeWithGemini, getCachedAudioCount, clearTtsCooldown, getOfflinePackStatus
 } from './audio';
-import ZabanLogo from './components/ZabanLogo';
-import LiveStage from './components/LiveStage';
-import IwanSplash from './components/IwanSplash';
-import { MuqarnasStagePattern } from './components/PersianGirihCanvas';
+import ZabanLogo from './ZabanLogo';
+import LiveStage from './LiveStage';
+import IwanSplash from './IwanSplash';
+import { MuqarnasStagePattern } from './PersianGirihCanvas';
 
 const STORE_KEY = 'zaban_iphone_v6';
 const M_LABELS = ['Da ripassare', 'In corso', 'Acquisito'];
