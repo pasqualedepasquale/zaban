@@ -45,7 +45,7 @@ manifest = {
     "theme_color": "#11151C",
     "icons": [{"src": "./apple-touch-icon.png?v=20", "sizes": "180x180", "type": "image/png", "purpose": "any maskable"}],
 }
-MANIFEST.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+MANIFEST.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 html = f"""<!DOCTYPE html>
 <html lang="it">
