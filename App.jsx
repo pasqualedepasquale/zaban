@@ -162,6 +162,33 @@ function norm(s) {
     .trim();
 }
 
+function dedupeLexicon(entries) {
+  const result = [];
+  const index = new Map();
+  (Array.isArray(entries) ? entries : []).forEach((entry) => {
+    if (!entry || typeof entry !== 'object') return;
+    const faKey = norm(entry.fa || '');
+    const spokenKey = norm(entry.spoken || entry.std || '');
+    const key = faKey ? 'fa:' + faKey : (spokenKey ? 'sp:' + spokenKey : '');
+    if (!key) return;
+    if (!index.has(key)) {
+      const clean = { ...entry, mastery: Number.isFinite(Number(entry.mastery)) ? Number(entry.mastery) : 0 };
+      index.set(key, result.length);
+      result.push(clean);
+      return;
+    }
+    const at = index.get(key);
+    const previous = result[at];
+    const merged = { ...previous };
+    ['spoken', 'phon', 'std', 'fa', 'it', 'lit', 'ctx', 'lvl'].forEach((field) => {
+      if ((!merged[field] || String(merged[field]).trim() === '') && entry[field]) merged[field] = entry[field];
+    });
+    merged.mastery = Math.max(Number(previous.mastery) || 0, Number(entry.mastery) || 0);
+    result[at] = merged;
+  });
+  return result;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -174,7 +201,7 @@ function loadState() {
         dismissedUpgradeFor: p.dismissedUpgradeFor || 0,
         easyPersian: p.easyPersian !== false,
         preferLocalTts: p.preferLocalTts !== false,
-        lexicon: [...(p.lexicon || []), ...INITIAL_LEXICON.filter((x) => !ids.has(x.id))],
+        lexicon: dedupeLexicon([...(p.lexicon || []), ...INITIAL_LEXICON.filter((x) => !ids.has(x.id))]),
         history: Array.isArray(p.history) ? p.history : [],
         errors: Array.isArray(p.errors) ? p.errors : [],
         quizStats: p.quizStats || { attempts: 0, correct: 0 },
@@ -188,7 +215,7 @@ function loadState() {
     dismissedUpgradeFor: 0,
     easyPersian: true,
     preferLocalTts: true,
-    lexicon: JSON.parse(JSON.stringify(INITIAL_LEXICON)),
+    lexicon: dedupeLexicon(JSON.parse(JSON.stringify(INITIAL_LEXICON))),
     history: [],
     errors: [],
     quizStats: { attempts: 0, correct: 0 },
@@ -310,7 +337,7 @@ export default function App() {
   const [quizHintOpen, setQuizHintOpen] = useState(false);
 
   // Alphabet
-  const [drillIdx, setDrillIdx] = useState(0);
+  const [drillIdx, setDrillIdx] = useState(() => Math.floor(Math.random() * Math.max(1, READING_DRILLS.length)));
   const [showParts, setShowParts] = useState(false);
   const [showDrillIt, setShowDrillIt] = useState(true);
   const [drillFeedback, setDrillFeedback] = useState(null);
@@ -330,6 +357,8 @@ export default function App() {
   // Lexicon & Smart AI Voice Dictionary ("Come si dice...?")
   const [lexQuery, setLexQuery] = useState('');
   const [lexMasteryFilter, setLexMasteryFilter] = useState('all');
+  const [lexContextFilter, setLexContextFilter] = useState('all');
+  const [lexSort, setLexSort] = useState('spoken');
   const [highlightedLexId, setHighlightedLexId] = useState(null);
   const [propOffset, setPropOffset] = useState(0);
   const [dictQuery, setDictQuery] = useState('');
@@ -359,7 +388,8 @@ export default function App() {
     setOfflineStep(0);
     const deck = OFFLINE_DIALOGUES[ctx] || OFFLINE_DIALOGUES.all;
     setLiveMsgs([{ who: 'ai', ...deck[0] }]);
-    setDrillIdx(0);
+    const drillPool = ctx === 'all' ? READING_DRILLS : READING_DRILLS.filter((d) => d.ctx === ctx);
+    setDrillIdx(Math.floor(Math.random() * Math.max(1, drillPool.length)));
     setDrillFeedback(null);
     setShowParts(false);
   };
@@ -831,7 +861,13 @@ export default function App() {
       lit: c.lit || 'Trovata con Dizionario AI ZABĀN',
       mastery: 0
     };
-    setState((prev) => ({ ...prev, lexicon: [entry, ...prev.lexicon] }));
+    const duplicate = state.lexicon.find((x) => (entry.fa && norm(x.fa) === norm(entry.fa)) || (entry.spoken && norm(x.spoken) === norm(entry.spoken)));
+    if (duplicate) {
+      notify(`"${duplicate.spoken}" è già presente nel tuo lessico.`);
+      setLexQuery(entry.spoken);
+      return;
+    }
+    setState((prev) => ({ ...prev, lexicon: dedupeLexicon([entry, ...prev.lexicon]) }));
     logEvent('Dizionario AI', entry.spoken, entry.it, true);
     notify(`Aggiunta "${entry.spoken}" al tuo lessico!`);
   };
@@ -854,7 +890,13 @@ export default function App() {
       lit: capNote.trim() || 'Espressione colloquiale salvata',
       mastery: 0
     };
-    setState((prev) => ({ ...prev, lexicon: [entry, ...prev.lexicon] }));
+    const duplicate = state.lexicon.find((x) => (entry.fa && norm(x.fa) === norm(entry.fa)) || (entry.spoken && norm(x.spoken) === norm(entry.spoken)));
+    if (duplicate) {
+      notify(`"${duplicate.spoken}" è già presente nel tuo lessico.`);
+      setLexQuery(entry.spoken);
+      return;
+    }
+    setState((prev) => ({ ...prev, lexicon: dedupeLexicon([entry, ...prev.lexicon]) }));
     logEvent('Nuova parola', entry.spoken, entry.it, true);
     setCapSpoken(''); setCapIt(''); setCapFa(''); setCapNote('');
     setCaptureOpen(false);
@@ -980,21 +1022,28 @@ export default function App() {
   }, [reg, tense, pol, activeVerb, activeObj, activeSubj, activeTime]);
 
   // Lexicon
+  const lexContextOptions = useMemo(() => Array.from(new Set(state.lexicon.map((x) => x.ctx).filter(Boolean))).sort(), [state.lexicon]);
+
   const filteredLex = useMemo(() => {
     const q = norm(lexQuery);
-    return state.lexicon.filter((x) => {
-      if (globalCtx !== 'all' && x.ctx !== globalCtx) return false;
+    const list = dedupeLexicon(state.lexicon).filter((x) => {
+      if (lexContextFilter !== 'all' && x.ctx !== lexContextFilter) return false;
       if (q && !norm(`${x.spoken} ${x.std} ${x.it} ${x.lit} ${x.fa}`).includes(q)) return false;
       return true;
     });
-  }, [state.lexicon, globalCtx, lexQuery]);
+    const field = lexSort === 'fa' ? 'fa' : 'spoken';
+    return list.sort((a, b) => String(a[field] || '').localeCompare(String(b[field] || ''), lexSort === 'fa' ? 'fa' : 'it', { sensitivity: 'base' }));
+  }, [state.lexicon, lexContextFilter, lexQuery, lexSort]);
 
   const proposals = useMemo(() => {
-    const pool = state.lexicon.filter((x) => x.mastery < 2 && x.lvl <= state.currentLevel + 1 && (globalCtx === 'all' || x.ctx === globalCtx));
-    const list = pool.length ? pool : state.lexicon.filter((x) => x.mastery < 2);
-    const out = [];
-    for (let i = 0; i < Math.min(3, list.length); i++) out.push(list[(propOffset + i) % list.length]);
-    return out;
+    const pool = state.lexicon.filter((x) => Number(x.mastery) < 2 && (!x.lvl || x.lvl <= state.currentLevel + 1) && (globalCtx === 'all' || x.ctx === globalCtx));
+    const list = pool.length ? pool : state.lexicon.filter((x) => Number(x.mastery) < 2);
+    const shuffled = [...list];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, 3);
   }, [state.lexicon, state.currentLevel, globalCtx, propOffset]);
 
   const cycleMastery = (id) => {
@@ -1214,7 +1263,7 @@ export default function App() {
             <div className="row center" style={{ marginTop: 14 }}>
               <button type="button" className="btn-ghost" onClick={() => setShowParts((v) => !v)}>Scomponi</button>
               <button type="button" className="btn-plum" onClick={() => handleAudio(activeDrill.fa)}><Volume2 size={15} /> Ascolta</button>
-              <button type="button" className="btn-ink" onClick={() => { setDrillIdx((i) => i + 1); setDrillFeedback(null); setShowParts(false); }}>Avanti <ChevronRight size={15} /></button>
+              <button type="button" className="btn-ink" onClick={() => { setDrillIdx((i) => { if (filteredDrills.length < 2) return i; const current = i % filteredDrills.length; let next = current; while (next === current) next = Math.floor(Math.random() * filteredDrills.length); return next; }); setDrillFeedback(null); setShowParts(false); }}>Casuale <ChevronRight size={15} /></button>
             </div>
 
             {drillFeedback && (
@@ -1636,43 +1685,32 @@ export default function App() {
             </div>
           </div>
 
-          {/* BOX 3: LE TUE PAROLE SALVATE + CERCA NEL TUO LESSICO */}
-          {state.lexicon.some((x) => x.id.startsWith('ati_')) && (
-            <div className="editorial-block" style={{ paddingTop: 6 }}>
-              <div className="row between" style={{ marginBottom: 10 }}>
-                <span className="kicker" style={{ margin: 0, color: 'var(--plum)' }}>
-                  Le tue parole salvate ({state.lexicon.filter((x) => x.id.startsWith('ati_')).length})
-                </span>
-                <button type="button" className="btn-ghost sm" onClick={() => setCaptureOpen(true)}><Plus size={13} /> Nuova</button>
-              </div>
-              {state.lexicon.filter((x) => x.id.startsWith('ati_')).map((x) => (
-                <div key={x.id} id={`lex-item-${x.id}`} className={`lex-row ${highlightedLexId === x.id ? 'lex-highlight' : ''}`}>
-                  <div><div style={{ fontWeight: 700, fontSize: 17 }}>{x.spoken}</div><div className="mono-muted">{x.lit}</div></div>
-                  <div className="fa-inline" style={{ textAlign: 'right' }}>{x.fa}</div>
-                  <div className="it-ochre">{x.it}</div>
-                  <div className="row">
-                    <button type="button" className="inline-audio" onClick={() => handleAudio(x.fa)}><Volume2 size={13} /> FA</button>
-                    <button type="button" className="inline-audio" style={{ color: 'var(--muted)' }} onClick={() => playItalianAudio(x.it)}>IT</button>
-                    <button type="button" className="btn-ghost sm" onClick={() => cycleMastery(x.id)}>{M_LABELS[x.mastery]}</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
           {/* ARCHIVIO COMPLETO + RICERCA INTERNA NEL LESSICO */}
           <div className="row between" style={{ marginTop: 18, marginBottom: 8 }}>
             <span className="kicker" style={{ margin: 0 }}>
-              Cerca nel tuo lessico · {filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter).length} di {state.lexicon.length} voci
+              Cerca nel tuo lessico · {filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter).length} di {dedupeLexicon(state.lexicon).length} voci
             </span>
-            {globalCtx !== 'all' && (
-              <button type="button" className="inline-audio" onClick={() => handleGlobalCtxChange('all')}>
-                Tutti i contesti ({state.lexicon.length})
+            {lexContextFilter !== 'all' && (
+              <button type="button" className="inline-audio" onClick={() => setLexContextFilter('all')}>
+                Tutte le categorie
               </button>
             )}
           </div>
 
-          <input type="text" className="line-input" style={{ width: '100%', margin: '2px 0 10px' }} value={lexQuery} onChange={(e) => setLexQuery(e.target.value)} placeholder="Cerca tra le tue parole salvate e l’archivio (italiano o Farsi)..." />
+          <input type="text" className="line-input" style={{ width: '100%', margin: '2px 0 10px' }} value={lexQuery} onChange={(e) => setLexQuery(e.target.value)} placeholder="Cerca in italiano, فارسی o traslitterazione…" />
+
+          <div className="row between" style={{ gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)' }}>
+              Categoria
+              <select value={lexContextFilter} onChange={(e) => setLexContextFilter(e.target.value)} className="sheet-opt">
+                <option value="all">Tutte</option>
+                {lexContextOptions.map((ctx) => <option key={ctx} value={ctx}>{CONTEXTS.find((c) => c.id === ctx)?.label || ctx}</option>)}
+              </select>
+            </label>
+            <button type="button" className="btn-ghost sm" onClick={() => setLexSort((v) => v === 'spoken' ? 'fa' : 'spoken')}>
+              Ordine: {lexSort === 'spoken' ? 'A–Z' : 'الفبا'}
+            </button>
+          </div>
 
           <div className="sub-nav" style={{ marginBottom: 12 }}>
             {[['all', 'Tutte'], ['0', 'Da ripassare'], ['1', 'In corso'], ['2', 'Acquisite']].map(([val, lbl]) => (
