@@ -11,7 +11,7 @@ import {
 import {
   playPersianAudio, playItalianAudio, getLocalPersianVoice, speakLocalPersian, testGeminiKey, chatWithGemini,
   audioTurnWithGemini, lookupWordWithGemini, stopActiveAudio, unlockAudioForIOS,
-  startMicRecording, stopMicRecording, transcribeWithGemini, getCachedAudioCount, clearTtsCooldown, getOfflinePackStatus
+  startMicRecording, stopMicRecording, transcribeWithGemini, getCachedAudioCount, exportGeneratedAudioPack, clearTtsCooldown, getOfflinePackStatus
 } from './audio';
 import ZabanLogo from './ZabanLogo';
 import LiveStage from './LiveStage';
@@ -1878,8 +1878,40 @@ export default function App() {
                 </div>
               );
             })()}
-            <div className="mono-muted" style={{ marginBottom: 12 }}>
+            <div className="mono-muted" style={{ marginBottom: 8 }}>
               Cache Live AI salvata su iPhone: <strong>{cachedAudioCount} clip</strong>
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <button
+                type="button"
+                className="btn-ghost sm"
+                onClick={async () => {
+                  try {
+                    const exported = await exportGeneratedAudioPack();
+                    if (!exported.count) {
+                      notify('Non ci sono nuove clip audio da esportare.');
+                      return;
+                    }
+                    const file = new Blob([JSON.stringify(exported.clips, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(file);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'zaban-audio-candidates.json';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    notify(`Esportate ${exported.count} clip da revisionare.`);
+                  } catch (e) {
+                    notify('Esportazione audio non disponibile su questo dispositivo.');
+                  }
+                }}
+              >
+                <Download size={13} /> Esporta clip generate
+              </button>
+              <div className="mono-muted" style={{ marginTop: 6 }}>
+                Le clip vengono esportate per revisione: non modificano automaticamente il pacchetto condiviso.
+              </div>
             </div>
             <div className="row between" style={{ marginBottom: 16, paddingTop: 10, borderTop: '1px solid var(--rule)' }}>
               <span style={{ fontSize: 13, fontWeight: 600 }}>Test audio offline esterno (0 API)</span>
