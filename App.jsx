@@ -19,6 +19,20 @@ import IwanSplash from './IwanSplash';
 import { MuqarnasStagePattern } from './PersianGirihCanvas';
 
 const STORE_KEY = 'zaban_iphone_v6';
+
+function buildSupplementalLexicon() {
+  const entries = [];
+  const add = (word, ctx = 'alfabeto') => {
+    if (!word?.fa || !word?.spoken) return;
+    entries.push({ id: 'ref_' + Array.from(word.fa).map((ch) => ch.codePointAt(0).toString(16)).join('_'), ctx, lvl: 1, spoken: word.spoken, phon: word.phon || '', std: word.spoken, fa: word.fa, it: word.it || '', lit: word.lit || 'Esempio di lettura dell’alfabeto persiano.', mastery: 0 });
+  };
+  ALPHABET_FAMILIES.forEach((family) => family.letters.forEach((letter) => add({ fa: letter.exFa, spoken: letter.exTrans, it: letter.exIt }, 'alfabeto')));
+  READING_DRILLS.forEach((word) => add({ fa: word.fa, spoken: word.trans, phon: word.phon, it: word.it }, word.ctx || 'alfabeto'));
+  Object.values(LETTER_CONTEXT_NOTES).forEach((note) => (note.examples || []).forEach((word) => add({ fa: word.fa, spoken: word.spoken, phon: word.phon, it: word.it }, 'alfabeto')));
+  return dedupeLexicon(entries);
+}
+
+const SUPPLEMENTAL_LEXICON = buildSupplementalLexicon();
 const M_LABELS = ['Da ripassare', 'In corso', 'Acquisito'];
 const LEVELS = [
   { num: 1, name: 'Fondamenta', desc: 'SOV, presente/passato, negazione e frasi base' },
@@ -201,7 +215,7 @@ function loadState() {
         dismissedUpgradeFor: p.dismissedUpgradeFor || 0,
         easyPersian: p.easyPersian !== false,
         preferLocalTts: p.preferLocalTts !== false,
-        lexicon: dedupeLexicon([...(p.lexicon || []), ...INITIAL_LEXICON.filter((x) => !ids.has(x.id))]),
+        lexicon: dedupeLexicon([...(p.lexicon || []), ...INITIAL_LEXICON.filter((x) => !ids.has(x.id)), ...SUPPLEMENTAL_LEXICON]),
         history: Array.isArray(p.history) ? p.history : [],
         errors: Array.isArray(p.errors) ? p.errors : [],
         quizStats: p.quizStats || { attempts: 0, correct: 0 },
@@ -215,7 +229,7 @@ function loadState() {
     dismissedUpgradeFor: 0,
     easyPersian: true,
     preferLocalTts: true,
-    lexicon: dedupeLexicon(JSON.parse(JSON.stringify(INITIAL_LEXICON))),
+    lexicon: dedupeLexicon([...JSON.parse(JSON.stringify(INITIAL_LEXICON)), ...SUPPLEMENTAL_LEXICON]),
     history: [],
     errors: [],
     quizStats: { attempts: 0, correct: 0 },
@@ -337,7 +351,7 @@ export default function App() {
   const [quizHintOpen, setQuizHintOpen] = useState(false);
 
   // Alphabet
-  const [drillIdx, setDrillIdx] = useState(() => Math.floor(Math.random() * Math.max(1, READING_DRILLS.length)));
+  const [drillIdx, setDrillIdx] = useState(0);
   const [showParts, setShowParts] = useState(false);
   const [showDrillIt, setShowDrillIt] = useState(true);
   const [drillFeedback, setDrillFeedback] = useState(null);
@@ -389,7 +403,7 @@ export default function App() {
     const deck = OFFLINE_DIALOGUES[ctx] || OFFLINE_DIALOGUES.all;
     setLiveMsgs([{ who: 'ai', ...deck[0] }]);
     const drillPool = ctx === 'all' ? READING_DRILLS : READING_DRILLS.filter((d) => d.ctx === ctx);
-    setDrillIdx(Math.floor(Math.random() * Math.max(1, drillPool.length)));
+    setDrillIdx(0);
     setDrillFeedback(null);
     setShowParts(false);
   };
@@ -981,7 +995,15 @@ export default function App() {
     return list.length ? list : READING_DRILLS;
   }, [globalCtx]);
 
-  const activeDrill = filteredDrills[drillIdx % filteredDrills.length];
+  const drillDeck = useMemo(() => {
+    const deck = [...filteredDrills];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }, [filteredDrills]);
+  const activeDrill = drillDeck[drillIdx % drillDeck.length];
   const drillOptions = useMemo(() => [activeDrill.trans, ...activeDrill.distractors].sort((a, b) => a.localeCompare(b)), [activeDrill]);
   const ctxLetters = useMemo(() => new Set(filteredDrills.map((x) => x.fa).join('').split('')), [filteredDrills]);
 
@@ -1160,7 +1182,7 @@ export default function App() {
           ['practice', 'Live AI'],
           ['alphabet', 'Lettura & Alfabeto'],
           ['builder', 'SOV & Sfida'],
-          ['lexicon', 'Lessico Vivo'],
+          ['lexicon', 'Vocabolario'],
           ['diary', 'Diario']
         ].map(([id, lbl]) => (
           <button key={id} type="button" className={`nav-link ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
@@ -1239,7 +1261,7 @@ export default function App() {
           <div className="drill-band action-stage">
             <MuqarnasStagePattern />
             <div className="row between" style={{ width: '100%' }}>
-              <span className="kicker" style={{ margin: 0 }}>{CONTEXTS.find((c) => c.id === activeDrill.ctx)?.label}</span>
+              <span className="kicker" style={{ margin: 0 }}>Percorso di lettura · {CONTEXTS.find((c) => c.id === activeDrill.ctx)?.label || 'Alfabeto'}</span>
               <button type="button" className="btn-ghost sm" onClick={() => setShowDrillIt((v) => !v)}>
                 {showDrillIt ? <EyeOff size={14} /> : <Eye size={14} />}
                 <span>{showDrillIt ? 'Nascondi IT' : 'Mostra IT'}</span>
@@ -1263,7 +1285,9 @@ export default function App() {
             <div className="row center" style={{ marginTop: 14 }}>
               <button type="button" className="btn-ghost" onClick={() => setShowParts((v) => !v)}>Scomponi</button>
               <button type="button" className="btn-plum" onClick={() => handleAudio(activeDrill.fa)}><Volume2 size={15} /> Ascolta</button>
-              <button type="button" className="btn-ink" onClick={() => { setDrillIdx((i) => { if (filteredDrills.length < 2) return i; const current = i % filteredDrills.length; let next = current; while (next === current) next = Math.floor(Math.random() * filteredDrills.length); return next; }); setDrillFeedback(null); setShowParts(false); }}>Casuale <ChevronRight size={15} /></button>
+              <button type="button" className="btn-ghost" disabled={drillIdx <= 0} onClick={() => { setDrillIdx((i) => Math.max(0, i - 1)); setDrillFeedback(null); setShowParts(false); }}>← Precedente</button>
+              <span className="mono-muted" style={{ alignSelf: 'center' }}>{drillIdx + 1} / {drillDeck.length}</span>
+              <button type="button" className="btn-ink" onClick={() => { setDrillIdx((i) => (i + 1) % drillDeck.length); setDrillFeedback(null); setShowParts(false); }}>Prossima <ChevronRight size={15} /></button>
             </div>
 
             {drillFeedback && (
@@ -1688,7 +1712,7 @@ export default function App() {
           {/* ARCHIVIO COMPLETO + RICERCA INTERNA NEL LESSICO */}
           <div className="row between" style={{ marginTop: 18, marginBottom: 8 }}>
             <span className="kicker" style={{ margin: 0 }}>
-              Cerca nel tuo lessico · {filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter).length} di {dedupeLexicon(state.lexicon).length} voci
+              Vocabolario · {filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter).length} risultati su {dedupeLexicon(state.lexicon).length} voci
             </span>
             {lexContextFilter !== 'all' && (
               <button type="button" className="inline-audio" onClick={() => setLexContextFilter('all')}>
@@ -1697,19 +1721,15 @@ export default function App() {
             )}
           </div>
 
-          <input type="text" className="line-input" style={{ width: '100%', margin: '2px 0 10px' }} value={lexQuery} onChange={(e) => setLexQuery(e.target.value)} placeholder="Cerca in italiano, فارسی o traslitterazione…" />
+          <input type="text" className="line-input" style={{ width: '100%', margin: '2px 0 10px' }} value={lexQuery} onChange={(e) => setLexQuery(e.target.value)} placeholder="Cerca una parola in italiano, فارسی o traslitterazione…" />
 
+          <div className="lex-category-nav" aria-label="Categorie del vocabolario">
+            <button type="button" className={lexContextFilter === 'all' ? 'lex-category active' : 'lex-category'} onClick={() => setLexContextFilter('all')}>Tutte <span>{state.lexicon.length}</span></button>
+            {lexContextOptions.map((ctx) => <button key={ctx} type="button" className={lexContextFilter === ctx ? 'lex-category active' : 'lex-category'} onClick={() => setLexContextFilter(ctx)}>{CONTEXTS.find((c) => c.id === ctx)?.label || ctx}</button>)}
+          </div>
           <div className="row between" style={{ gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)' }}>
-              Categoria
-              <select value={lexContextFilter} onChange={(e) => setLexContextFilter(e.target.value)} className="sheet-opt">
-                <option value="all">Tutte</option>
-                {lexContextOptions.map((ctx) => <option key={ctx} value={ctx}>{CONTEXTS.find((c) => c.id === ctx)?.label || ctx}</option>)}
-              </select>
-            </label>
-            <button type="button" className="btn-ghost sm" onClick={() => setLexSort((v) => v === 'spoken' ? 'fa' : 'spoken')}>
-              Ordine: {lexSort === 'spoken' ? 'A–Z' : 'الفبا'}
-            </button>
+            <span className="mono-muted">Sfoglia per categoria o stato di apprendimento</span>
+            <button type="button" className="btn-ghost sm" onClick={() => setLexSort((v) => v === 'spoken' ? 'fa' : 'spoken')}>Ordine: {lexSort === 'spoken' ? 'A–Z' : 'الفبا'}</button>
           </div>
 
           <div className="sub-nav" style={{ marginBottom: 12 }}>
