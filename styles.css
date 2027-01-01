@@ -944,3 +944,12 @@ a { color: var(--lapis); text-decoration: underline; text-underline-offset: 3px;
   .letter-popover .forms-4 { grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
   .letter-popover .f-glyph { font-size: 30px; }
 }
+
+/* Vocabulary: clear, browseable category rail */
+.lex-category-nav { display:flex; gap:8px; overflow-x:auto; padding:4px 0 12px; margin:2px 0 8px; scrollbar-width:thin; }
+.lex-category { appearance:none; flex:0 0 auto; display:inline-flex; align-items:center; gap:7px; border:1px solid var(--rule); border-radius:999px; background:var(--canvas); color:var(--ink-2); padding:9px 13px; font:600 12px var(--f-ui); cursor:pointer; }
+.lex-category span { color:var(--muted); font:10px var(--f-mono); }
+.lex-category.active { background:var(--plum); border-color:var(--plum); color:var(--canvas); }
+.lex-category.active span { color:rgba(255,255,255,.75); }
+.lex-row { border-radius:8px; padding-left:10px; padding-right:10px; }
+.lex-row:hover { background:var(--band); }
