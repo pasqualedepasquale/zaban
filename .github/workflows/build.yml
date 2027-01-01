@@ -1,5 +1,7 @@
 name: Build ZABĀN
 on:
+  push:
+    branches: [feature/reproducible-build]
   pull_request:
     branches: [main]
   workflow_dispatch:
