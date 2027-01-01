@@ -1,0 +1,1872 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  MessageCircle, BookOpen, Layers, List, SlidersHorizontal, Volume2, Mic, MicOff,
+  Settings, RotateCcw, Send, Check, X, Sparkles, ChevronRight, ExternalLink,
+  Copy, Download, Upload, Eye, EyeOff, ArrowRight, Plus, Clock, Search
+} from 'lucide-react';
+import {
+  CONTEXTS, ALPHABET_FAMILIES, READING_DRILLS, SUBJECTS, TIME_MARKERS,
+  VERBS, INITIAL_LEXICON, QUIZ_BANK, OFFLINE_DIALOGUES
+} from './data';
+import {
+  playPersianAudio, playItalianAudio, getLocalPersianVoice, speakLocalPersian, testGeminiKey, chatWithGemini,
+  audioTurnWithGemini, lookupWordWithGemini, stopActiveAudio, unlockAudioForIOS,
+  startMicRecording, stopMicRecording, transcribeWithGemini, getCachedAudioCount, clearTtsCooldown, getOfflinePackStatus
+} from './audio';
+import ZabanLogo from './components/ZabanLogo';
+import LiveStage from './components/LiveStage';
+import IwanSplash from './components/IwanSplash';
+import { MuqarnasStagePattern } from './components/PersianGirihCanvas';
+
+const STORE_KEY = 'zaban_iphone_v6';
+const M_LABELS = ['Da ripassare', 'In corso', 'Acquisito'];
+const LEVELS = [
+  { num: 1, name: 'Fondamenta', desc: 'SOV, presente/passato, negazione e frasi base' },
+  { num: 2, name: 'Quotidiano', desc: 'Verbi composti, caffè, lavoro, telefonate e dāshtan' },
+  { num: 3, name: 'Colloquiale', desc: 'Slang tehraniano, ta\'ārof e conversazione fluida' }
+];
+
+// Pedagogical context notes explaining WHY Persian has multiple letters for the same sound (S, Z, T, H, Gh)
+const LETTER_CONTEXT_NOTES = {
+  'س': {
+    note: 'La "S" persiana standard (sīn): è quella che trovi nella stragrande maggioranza delle parole persiane quotidiane.',
+    examples: [
+      { fa: 'سلام', spoken: 'salām', phon: 'sa-làm', it: 'ciao' },
+      { fa: 'دوستت دارم', spoken: 'dūset dāram', phon: 'du-sèt dà-ram', it: 'ti voglio bene' }
+    ]
+  },
+  'ص': {
+    note: 'La "S" ad occhiello (sād): in Farsi di Teheran si pronuncia IDENTICA alla س ("s"), ma compare quasi solo in parole di origine araba.',
+    examples: [
+      { fa: 'صبحانه', spoken: 'sobhāneh', phon: 'sob-ha-nè', it: 'colazione' },
+      { fa: 'صبح', spoken: 'sobh', phon: 'sòbh', it: 'mattina' },
+      { fa: 'صورت', spoken: 'sūrat', phon: 'su-ràt', it: 'viso' }
+    ]
+  },
+  'ث': {
+    note: 'La "S" a tre punti (se): si pronuncia anch’essa "s" identica a س e ص, ed è rara (prestiti arabi).',
+    examples: [
+      { fa: 'مثل', spoken: 'mesl-e', phon: 'mèsl-e', it: 'come' }
+    ]
+  },
+  'ز': {
+    note: 'La "Z" persiana principale (ze): la più comune nelle parole di tutti i giorni.',
+    examples: [
+      { fa: 'عزیزم', spoken: 'azīzam', phon: 'a-zì-zam', it: 'tesoro' },
+      { fa: 'امروز', spoken: 'emrūz', phon: 'em-rùz', it: 'oggi' }
+    ]
+  },
+  'ذ': {
+    note: 'La "Z" col punto sopra (zāl): identica nella pronuncia ("z"), usata in prestiti arabi e radici frequenti.',
+    examples: [
+      { fa: 'خیلی خوش گذشت', spoken: 'kheylī khosh gozasht', phon: 'khei-lì khòsh go-zàsht', it: 'è andata benissimo' },
+      { fa: 'گذشتن', spoken: 'gozashtan', phon: 'go-zash-tàn', it: 'passare' }
+    ]
+  },
+  'ض': {
+    note: 'La "Z" ad occhiello (zād): pronunciata "z" come ز, compare in prestiti arabi.',
+    examples: [
+      { fa: 'حاضر', spoken: 'hāzer', phon: 'ha-zèr', it: 'pronto' }
+    ]
+  },
+  'ظ': {
+    note: 'La "Z" ad asta (zā): pronunciata "z" come ز, compare in parole quotidiane di origine araba.',
+    examples: [
+      { fa: 'مواظب خودت باش', spoken: 'movāzeb-e khodet bāsh', phon: 'mo-va-zèb-e kho-dèt bàsh', it: 'abbi cura di te' },
+      { fa: 'ظهر', spoken: 'zohr', phon: 'zòhr', it: 'mezzogiorno' }
+    ]
+  },
+  'ت': {
+    note: 'La "T" persiana standard (te): la forma più comune nel persiano di ogni giorno.',
+    examples: [
+      { fa: 'دستت درد نکنه', spoken: 'dastat dard nakone', phon: 'das-tàt dàrd na-ko-nè', it: 'grazie mille' },
+      { fa: 'کتاب', spoken: 'ketāb', phon: 'ke-tàb', it: 'libro' }
+    ]
+  },
+  'ط': {
+    note: 'La "T" ad asta (tā): si pronuncia identica a ت ("t"), usata in parole di origine araba.',
+    examples: [
+      { fa: 'چطوری', spoken: 'chetorī', phon: 'ce-to-rì', it: 'come va?' },
+      { fa: 'فقط', spoken: 'faghat', phon: 'fa-ghàt', it: 'solo' }
+    ]
+  },
+  'ه': {
+    note: 'La "H" leggera persiana (he): molto comune; a fine parola spesso indica la vocale "-e".',
+    examples: [
+      { fa: 'خونه', spoken: 'khūneh', phon: 'khu-nè', it: 'casa' },
+      { fa: 'باشه', spoken: 'bāshe', phon: 'bà-sce', it: 'va bene' }
+    ]
+  },
+  'ح': {
+    note: 'La "H" di origine araba (he jīmī): in Farsi si pronuncia identica a ه ("h").',
+    examples: [
+      { fa: 'حتماً', spoken: 'hatman', phon: 'hat-màn', it: 'certamente!' },
+      { fa: 'صبحانه', spoken: 'sobhāneh', phon: 'sob-ha-nè', it: 'colazione' },
+      { fa: 'حرف', spoken: 'harf', phon: 'hàrf', it: 'parola' }
+    ]
+  },
+  'ق': {
+    note: 'La "Gh/Q" profonda (ghāf): suono uvulare dolce tipico del Farsi.',
+    examples: [
+      { fa: 'قهوه', spoken: 'ghahveh', phon: 'gha-hvè', it: 'caffè' },
+      { fa: 'قربونت برم', spoken: 'ghorbūnet beram', phon: 'ghor-bu-nèt be-ràm', it: 'tesoro / grazie di cuore' }
+    ]
+  },
+  'غ': {
+    note: 'La "Gh" morbida (gheyn): in persiano parlato di Teheran suona quasi identica a ق.',
+    examples: [
+      { fa: 'غذا', spoken: 'ghazā', phon: 'gha-zà', it: 'cibo' }
+    ]
+  },
+  'پ': {
+    note: 'Lettera ESCLUSIVAMENTE persiana (non esiste in arabo!): 3 punti sotto la ب per il suono "P".',
+    examples: [
+      { fa: 'نون و پنیر', spoken: 'nūn o panīr', phon: 'nùn o pa-nìr', it: 'pane e formaggio' },
+      { fa: 'پررنگ', spoken: 'por-rang', phon: 'pòr-ràng', it: 'forte / carico (tè)' }
+    ]
+  },
+  'چ': {
+    note: 'Lettera ESCLUSIVAMENTE persiana (non esiste in arabo!): 3 punti per il suono "C" dolce di "ciao".',
+    examples: [
+      { fa: 'چای و مربا', spoken: 'chāy o morabbā', phon: 'ciài o mo-rab-bà', it: 'tè e marmellata' },
+      { fa: 'چه خبره؟', spoken: 'che khabare?', phon: 'ce kha-ba-rè', it: 'che novità?' }
+    ]
+  },
+  'ژ': {
+    note: 'Lettera ESCLUSIVAMENTE persiana: 3 punti sopra la ر per la "J" francese di "jour".',
+    examples: [
+      { fa: 'پروژه', spoken: 'porozhe', phon: 'po-ro-jè', it: 'progetto' }
+    ]
+  },
+  'گ': {
+    note: 'Lettera ESCLUSIVAMENTE persiana: come ک con un tratto in più per la "G" dura di "gatto".',
+    examples: [
+      { fa: 'گرسنمه', spoken: 'gorosname', phon: 'go-ros-na-mè', it: 'ho fame' },
+      { fa: 'دمت گرم', spoken: 'damet garm', phon: 'da-mèt gàrm', it: 'grande! / grazie mille' }
+    ]
+  }
+};
+
+function norm(s) {
+  return (s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[āàá]/g, 'a')
+    .replace(/[īìí]/g, 'i')
+    .replace(/[ūùú]/g, 'u')
+    .replace(/[’'`]/g, "'")
+    .replace(/[.,!?;:؟،]/g, '')
+    .replace(/\u200c/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      const ids = new Set((p.lexicon || []).map((x) => x.id));
+      return {
+        apiKey: p.apiKey || '',
+        currentLevel: p.currentLevel || 1,
+        dismissedUpgradeFor: p.dismissedUpgradeFor || 0,
+        easyPersian: p.easyPersian !== false,
+        preferLocalTts: p.preferLocalTts !== false,
+        lexicon: [...(p.lexicon || []), ...INITIAL_LEXICON.filter((x) => !ids.has(x.id))],
+        history: Array.isArray(p.history) ? p.history : [],
+        errors: Array.isArray(p.errors) ? p.errors : [],
+        quizStats: p.quizStats || { attempts: 0, correct: 0 },
+        lettersStudied: Array.isArray(p.lettersStudied) ? p.lettersStudied : ['ا', 'ب', 'س', 'م']
+      };
+    }
+  } catch (e) {}
+  return {
+    apiKey: '',
+    currentLevel: 1,
+    dismissedUpgradeFor: 0,
+    easyPersian: true,
+    preferLocalTts: true,
+    lexicon: JSON.parse(JSON.stringify(INITIAL_LEXICON)),
+    history: [],
+    errors: [],
+    quizStats: { attempts: 0, correct: 0 },
+    lettersStudied: ['ا', 'ب', 'س', 'م']
+  };
+}
+
+function getTimeGreeting() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) {
+    return {
+      fa: 'صبح بخیر، خوش اومدی — آماده‌ای یکم تمرین کنیم؟',
+      phon: 'sobh be-khèyr · khòsh u-ma-dì · a-ma-de-ì ye kàm tam-rìn ko-nìm?',
+      it: 'Buongiorno, ben trovato — pratichiamo un po’?'
+    };
+  }
+  if (h >= 12 && h < 18) {
+    return {
+      fa: 'عصر بخیر، خوش اومدی — آماده‌ای یکم تمرین کنیم؟',
+      phon: 'asr be-khèyr · khòsh u-ma-dì · a-ma-de-ì ye kàm tam-rìn ko-nìm?',
+      it: 'Buon pomeriggio, ben trovato — pratichiamo un po’?'
+    };
+  }
+  return {
+    fa: 'شب بخیر، خوش اومدی — آماده‌ای یکم تمرین کنیم؟',
+    phon: 'sciàb be-khèyr · khòsh u-ma-dì · a-ma-de-ì ye kàm tam-rìn ko-nìm?',
+    it: 'Buonasera, ben trovato — pratichiamo un po’?'
+  };
+}
+
+function DiagnosticBlock({ userRaw, targetTokens, explain, isOk }) {
+  if (isOk) {
+    return (
+      <div className="diag ok">
+        <div className="diag-head"><Check size={14} /> Ālī · Corretto</div>
+        <p className="diag-body">{explain}</p>
+      </div>
+    );
+  }
+  const uW = norm(userRaw).split(' ').filter(Boolean);
+  const tW = targetTokens.flatMap((t) => norm(t).split(' '));
+  const missing = tW.filter((tw) => !uW.includes(tw));
+  const lt = tW[tW.length - 1] || '';
+  const lu = uW[uW.length - 1] || '';
+
+  const notes = [];
+  if (uW.length >= 2 && uW.includes(lt) && lu !== lt) {
+    notes.push(`Ordine SOV: il verbo "${lt}" chiude sempre la frase in Farsi.`);
+  }
+  if (lt.startsWith('nemi') && lu.startsWith('na')) {
+    notes.push(`Negazione presente: davanti a "mi-" si usa "ne-" (${lt}), non "na-".`);
+  }
+  if (lt.startsWith('na') && !lt.startsWith('nemi') && lu.startsWith('nemi')) {
+    notes.push(`Negazione passato: togli "mi-" e usa "na-" sulla radice passata (${lt}).`);
+  }
+  notes.push(`Forma corretta: ${targetTokens.join(' ')} — ${explain}`);
+
+  return (
+    <div className="diag err">
+      <div className="diag-head"><X size={14} /> Dove e come correggere</div>
+      <div className="diff-row">
+        {uW.map((w, i) => (
+          <span key={i} className={`d-tok ${tW.includes(w) ? 'match' : 'wrong'}`}>{w}</span>
+        ))}
+        {missing.length > 0 && <span className="d-arrow">→ manca:</span>}
+        {missing.map((m, i) => (
+          <span key={'m' + i} className="d-tok miss">{m}</span>
+        ))}
+      </div>
+      <ul className="diag-list">
+        {notes.map((n, i) => <li key={i}>{n}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+export default function App() {
+  const [state, setState] = useState(loadState);
+  const [tab, setTab] = useState('practice');
+  const [globalCtx, setGlobalCtx] = useState('all');
+
+  // Native iOS Bottom Sheets & Modals
+  const [ctxSheetOpen, setCtxSheetOpen] = useState(false);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const [toast, setToast] = useState('');
+  const [errorBanner, setErrorBanner] = useState('');
+  const [audioFallback, setAudioFallback] = useState(null);
+  const [keyDraft, setKeyDraft] = useState('');
+  const [recordingTarget, setRecordingTarget] = useState(null);
+  const recRef = useRef(null);
+
+  // Quick Capture ("+ Cattura da Ati") form
+  const [capSpoken, setCapSpoken] = useState('');
+  const [capIt, setCapIt] = useState('');
+  const [capFa, setCapFa] = useState('');
+  const [capNote, setCapNote] = useState('');
+  const [capCtx, setCapCtx] = useState('slang');
+
+  // Practice & SOV sub-views
+  const [sovView, setSovView] = useState('builder');
+  const [liveMsgs, setLiveMsgs] = useState(() => [{ who: 'ai', ...OFFLINE_DIALOGUES.all[0] }]);
+  const [offlineStep, setOfflineStep] = useState(0);
+  const [liveInput, setLiveInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [voiceLevel, setVoiceLevel] = useState(0);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const isLiveDark = tab === 'practice';
+  const liveMsgsRef = useRef(liveMsgs);
+  useEffect(() => { liveMsgsRef.current = liveMsgs; }, [liveMsgs]);
+
+  // Quiz
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizSel, setQuizSel] = useState([]);
+  const [quizInput, setQuizInput] = useState('');
+  const [quizResult, setQuizResult] = useState(null);
+  const [quizHintOpen, setQuizHintOpen] = useState(false);
+
+  // Alphabet
+  const [drillIdx, setDrillIdx] = useState(0);
+  const [showParts, setShowParts] = useState(false);
+  const [showDrillIt, setShowDrillIt] = useState(true);
+  const [drillFeedback, setDrillFeedback] = useState(null);
+  const [selectedLetter, setSelectedLetter] = useState(null);
+  const [popoverAnchor, setPopoverAnchor] = useState(null);
+  const [playingWordFa, setPlayingWordFa] = useState('');
+
+  // SOV
+  const [reg, setReg] = useState('spoken');
+  const [subjId, setSubjId] = useState('man');
+  const [tense, setTense] = useState('present');
+  const [pol, setPol] = useState('aff');
+  const [timeId, setTimeId] = useState('none');
+  const [verbId, setVerbId] = useState('neveshtan');
+  const [objId, setObjId] = useState('ketab');
+
+  // Lexicon & Smart AI Voice Dictionary ("Come si dice...?")
+  const [lexQuery, setLexQuery] = useState('');
+  const [lexMasteryFilter, setLexMasteryFilter] = useState('all');
+  const [highlightedLexId, setHighlightedLexId] = useState(null);
+  const [propOffset, setPropOffset] = useState(0);
+  const [dictQuery, setDictQuery] = useState('');
+  const [dictLoading, setDictLoading] = useState(false);
+  const [dictResult, setDictResult] = useState(null);
+  const [showSplash, setShowSplash] = useState(() => {
+    try { return !sessionStorage.getItem('zaban_splash_seen'); } catch (e) { return false; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }, [state]);
+
+  useEffect(() => {
+    document.body.classList.toggle('live-dark', isLiveDark);
+    return () => document.body.classList.remove('live-dark');
+  }, [isLiveDark]);
+
+  const notify = (msg) => {
+    setToast(msg);
+    clearTimeout(notify._t);
+    notify._t = setTimeout(() => setToast(''), 2800);
+  };
+
+  const handleGlobalCtxChange = (ctx) => {
+    setGlobalCtx(ctx);
+    setOfflineStep(0);
+    const deck = OFFLINE_DIALOGUES[ctx] || OFFLINE_DIALOGUES.all;
+    setLiveMsgs([{ who: 'ai', ...deck[0] }]);
+    setDrillIdx(0);
+    setDrillFeedback(null);
+    setShowParts(false);
+  };
+
+  const activeLevelObj = LEVELS.find((l) => l.num === state.currentLevel) || LEVELS[0];
+  const activeCtxObj = CONTEXTS.find((c) => c.id === globalCtx) || CONTEXTS[0];
+  const masteredCount = state.lexicon.filter((x) => x.mastery === 2).length;
+
+  const readiness = useMemo(() => {
+    if (state.currentLevel === 1) {
+      const pct = Math.min(100, Math.round(((masteredCount / 10) * 50) + ((state.quizStats.correct / 4) * 50)));
+      return { pct, ready: pct >= 100, next: 2 };
+    }
+    if (state.currentLevel === 2) {
+      const pct = Math.min(100, Math.round(((masteredCount / 22) * 50) + ((state.quizStats.correct / 10) * 50)));
+      return { pct, ready: pct >= 100, next: 3 };
+    }
+    return { pct: 100, ready: false, next: null };
+  }, [state.currentLevel, masteredCount, state.quizStats.correct]);
+
+  const showUpgradePrompt = readiness.ready && readiness.next && state.dismissedUpgradeFor < readiness.next;
+
+  const setLevel = (num) => {
+    setState((p) => ({ ...p, currentLevel: num, dismissedUpgradeFor: num }));
+    const lv = LEVELS.find((x) => x.num === num);
+    notify(`Livello 0${num} · ${lv.name}`);
+  };
+
+  const logEvent = (type, farsi, italian, ok = null, expected = null) => {
+    setState((prev) => {
+      const nextHist = [{ ts: new Date().toISOString(), type, farsi, italian, ok }, ...prev.history].slice(0, 180);
+      let nextErrs = prev.errors;
+      if (ok === false && expected && !prev.errors.some((e) => e.italian === italian)) {
+        nextErrs = [{ italian, expected, lastAttempt: farsi }, ...prev.errors];
+      }
+      return { ...prev, history: nextHist, errors: nextErrs };
+    });
+  };
+
+  const popoverRef = useRef(null);
+  const [cachedAudioCount, setCachedAudioCount] = useState(0);
+
+  useEffect(() => {
+    getCachedAudioCount().then(setCachedAudioCount).catch(() => {});
+  }, [settingsOpen]);
+
+  const handleAudio = async (faText, isAutoPlay = false) => {
+    setAudioFallback(null);
+    if (!isAutoPlay) setErrorBanner('');
+    const res = await playPersianAudio(
+      faText,
+      state.apiKey,
+      (s) => notify(s),
+      (e) => setErrorBanner(e),
+      (playing) => setIsSpeaking(playing),
+      isAutoPlay,
+      state.preferLocalTts !== false
+    );
+    if (res.mode === 'gemini-tts') {
+      getCachedAudioCount().then(setCachedAudioCount).catch(() => {});
+    }
+    if (!res.ok && res.fallbackUrl) setAudioFallback({ text: faText, url: res.fallbackUrl, mode: res.mode });
+  };
+
+  useEffect(() => {
+    if (tab !== 'alphabet') {
+      setSelectedLetter(null);
+      setPopoverAnchor(null);
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    if (!selectedLetter) return;
+    const onPointerDown = (e) => {
+      if (e.target.closest('.letter-popover') || e.target.closest('.l-tile')) return;
+      setSelectedLetter(null);
+      setPopoverAnchor(null);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedLetter(null);
+        setPopoverAnchor(null);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedLetter]);
+
+  useEffect(() => {
+    if (tab !== 'lexicon' || !highlightedLexId) return;
+    const scrollTimer = setTimeout(() => {
+      const el = document.getElementById(`lex-item-${highlightedLexId}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 90);
+    const clearTimer = setTimeout(() => setHighlightedLexId(null), 3200);
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearTimer);
+    };
+  }, [tab, highlightedLexId]);
+
+  const openLetterPopover = (lt, familyName, btnEl) => {
+    if (selectedLetter && selectedLetter.ch === lt.ch) {
+      setSelectedLetter(null);
+      setPopoverAnchor(null);
+      return;
+    }
+    const blockEl = btnEl?.closest('.family-block');
+    let top = 110;
+    let caretLeft = 36;
+    if (btnEl && blockEl) {
+      const btnRect = btnEl.getBoundingClientRect();
+      const blockRect = blockEl.getBoundingClientRect();
+      top = Math.round(btnRect.bottom - blockRect.top + 11);
+      const rawCenter = (btnRect.left - blockRect.left) + (btnRect.width / 2);
+      caretLeft = Math.round(Math.max(22, Math.min(blockRect.width - 22, rawCenter)));
+    }
+    setSelectedLetter(lt);
+    setPopoverAnchor({ familyName, top, caretLeft });
+    if (!state.lettersStudied.includes(lt.ch)) {
+      setState((prev) => ({ ...prev, lettersStudied: [...prev.lettersStudied, lt.ch] }));
+    }
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        popoverRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 40);
+    });
+  };
+
+  const findLexiconMatch = (word) => {
+    if (!word) return null;
+    if (word.id) {
+      const byId = state.lexicon.find((w) => w.id === word.id);
+      if (byId) return byId;
+    }
+    const targetFa = (word.fa || '').trim();
+    if (targetFa) {
+      const exact = state.lexicon.find((w) => (w.fa || '').trim() === targetFa);
+      if (exact) return exact;
+      if (targetFa.length >= 2) {
+        const sub = state.lexicon.find((w) => (w.fa || '').includes(targetFa));
+        if (sub) return sub;
+      }
+    }
+    const targetSpoken = norm(word.spoken || word.trans || '');
+    if (targetSpoken) {
+      const bySpoken = state.lexicon.find((w) => norm(w.spoken) === targetSpoken || norm(w.spoken).includes(targetSpoken));
+      if (bySpoken) return bySpoken;
+    }
+    return null;
+  };
+
+  const renderHighlightedFa = (faText, targetCh) => {
+    if (!faText || !targetCh) return faText;
+    const parts = String(faText).split(targetCh);
+    if (parts.length <= 1) return faText;
+    return parts.map((part, idx) => (
+      <React.Fragment key={idx}>
+        {part}
+        {idx < parts.length - 1 && <span className="fa-char-hit">{targetCh}</span>}
+      </React.Fragment>
+    ));
+  };
+
+  const playExampleWord = async (faText) => {
+    if (!faText) return;
+    if (state.preferLocalTts === false) unlockAudioForIOS();
+    setPlayingWordFa(faText);
+    try {
+      await handleAudio(faText);
+    } finally {
+      setPlayingWordFa((curr) => (curr === faText ? '' : curr));
+    }
+  };
+
+  const jumpToLexiconWord = (word) => {
+    if (!word) return;
+    if (state.preferLocalTts === false) unlockAudioForIOS();
+    const match = findLexiconMatch(word);
+    setSelectedLetter(null);
+    setPopoverAnchor(null);
+    setTab('lexicon');
+    if (match) {
+      setGlobalCtx('all');
+      setLexMasteryFilter('all');
+      setLexQuery('');
+      setHighlightedLexId(match.id);
+      handleAudio(match.fa);
+    } else {
+      setGlobalCtx('all');
+      setLexMasteryFilter('all');
+      setLexQuery('');
+      setDictQuery(`${word.spoken || ''} (${word.fa || ''})`.trim());
+      notify(`Ascolto "${word.spoken || word.fa}" — puoi salvarla dal Dizionario AI`);
+      if (word.fa) handleAudio(word.fa);
+    }
+  };
+
+  const buildTeheranSysPrompt = () => {
+    const customWords = state.lexicon.filter((x) => x.id.startsWith('ati_')).slice(0, 6).map((x) => x.spoken).join(', ');
+    return `Sei un tutor madrelingua iraniano di Teheran. Usa ESCLUSIVAMENTE persiano parlato quotidiano di Teheran (گفتاری تهرانی: es. خونه, نون, می‌رم, می‌خوام, برات, آره, باشه, می‌گم — MAI persiano formale/libresco). Lo studente è italiano: può scriverti o parlarti in Farsi, in ITALIANO, o mescolando le due lingue! Se usa l'italiano, capiscilo, porta avanti il dialogo rispondendo in Farsi parlato di Teheran e nel campo "corr" insegnagli brevemente come dirlo in Farsi di Teheran (con pronuncia sillabata). Contesto: ${globalCtx}. Livello: ${activeLevelObj.num} (${activeLevelObj.name}). ${customWords ? `Parole recenti dello studente: ${customWords}.` : ''}`;
+  };
+
+  const finishMediaRecording = async (setter, autoSendLive) => {
+    if (recRef.current !== 'media') return;
+    try {
+      setRecordingTarget(null);
+      setVoiceLevel(0);
+      recRef.current = null;
+      setErrorBanner('');
+      const { base64, mimeType } = await stopMicRecording();
+      if (!base64) { setErrorBanner('Audio vuoto — parla vicino al microfono.'); return; }
+
+      // SINGLE-SHOT AUDIO-DIRECT TURN on Live tab
+      if (autoSendLive && state.apiKey) {
+        setSending(true);
+        try {
+          const sys = buildTeheranSysPrompt();
+          const conv = liveMsgsRef.current.slice(-8).map((m) => (m.who === 'user' ? `Utente: ${m.text}` : `Tutor: ${m.trans}`)).join('\n');
+          const parsed = await audioTurnWithGemini(base64, mimeType, sys, conv, state.apiKey);
+          const userTxt = (parsed.user_trans || '(voce in Farsi)').trim();
+          setLiveMsgs((prev) => [...prev, { who: 'user', text: userTxt }, { who: 'ai', ...parsed }]);
+          logEvent('Live AI · Voce', userTxt, parsed.it || 'Dialogo Live', !parsed.corr);
+          if (autoSpeak && parsed.fa) {
+            handleAudio(parsed.fa, true);
+          }
+        } catch (err) {
+          setErrorBanner('Live AI: ' + (err?.message || 'errore audio'));
+        } finally {
+          setSending(false);
+        }
+        return;
+      }
+
+      notify('Ascolto e trascrivo...');
+      const parsed = await transcribeWithGemini(base64, mimeType, state.apiKey);
+      const text = (parsed.trans || parsed.fa || '').trim();
+      if (!text) {
+        setErrorBanner('Non ho capito l’audio — riprova parlando chiaramente.');
+        return;
+      }
+      if (autoSendLive) {
+        sendLive(text);
+      } else {
+        setter(text);
+        notify('Voce trascritta!');
+      }
+    } catch (err) {
+      setVoiceLevel(0);
+      setErrorBanner('Voce: ' + (err?.message || 'errore trascrizione'));
+    }
+  };
+
+  const toggleMic = async (target, setter, autoSendLive = false) => {
+    unlockAudioForIOS();
+    if (recordingTarget === target) {
+      if (recRef.current === 'media') {
+        await finishMediaRecording(setter, autoSendLive);
+        return;
+      }
+      if (recRef.current && typeof recRef.current.stop === 'function') {
+        recRef.current.stop();
+        return;
+      }
+    }
+
+    if (state.apiKey && navigator.mediaDevices && typeof MediaRecorder !== 'undefined') {
+      try {
+        recRef.current = 'media';
+        setRecordingTarget(target);
+        await startMicRecording(
+          () => finishMediaRecording(setter, autoSendLive),
+          (lvl) => setVoiceLevel(lvl)
+        );
+        return;
+      } catch (err) {
+        recRef.current = null;
+        setRecordingTarget(null);
+        setVoiceLevel(0);
+        setErrorBanner('Microfono non consentito: abilitalo in Impostazioni Safari → Microfono.');
+        return;
+      }
+    }
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      notify('Inserisci la Gemini API Key (⚙) per la modalità voce, oppure usa 🎙 sulla tastiera iOS.');
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'fa-IR';
+    rec.interimResults = true;
+    recRef.current = rec;
+    setRecordingTarget(target);
+    rec.onresult = (ev) => {
+      let txt = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+      setter(txt.trim());
+    };
+    rec.onerror = () => notify('Collega la Gemini API Key in ⚙ per il microfono nativo iPhone.');
+    rec.onend = () => { recRef.current = null; setRecordingTarget(null); };
+    try { rec.start(); } catch (e) { recRef.current = null; setRecordingTarget(null); }
+  };
+
+  // Barge-in + Hold/Tap Live Voice controls (unlocks iOS audio synchronously on press!)
+  const startLiveVoice = async () => {
+    unlockAudioForIOS();
+    stopActiveAudio();
+    setIsSpeaking(false);
+    if (recordingTarget === 'live') return;
+    await toggleMic('live', setLiveInput, true);
+  };
+
+  const stopLiveVoice = async () => {
+    if (recordingTarget !== 'live') return;
+    if (recRef.current === 'media') {
+      await finishMediaRecording(setLiveInput, true);
+    } else if (recRef.current && typeof recRef.current.stop === 'function') {
+      recRef.current.stop();
+    }
+  };
+
+  // Algorithmic local-first dictionary search across Lexicon, Drills, Verbs, Time & Alphabet (0 API calls!)
+  const localDictionarySearch = (query) => {
+    const qNorm = norm(query);
+    const qRaw = (query || '').trim();
+    if (!qNorm && !qRaw) return [];
+    const tokens = qNorm.split(' ').filter((t) => t.length >= 2);
+    const pool = [];
+    const seen = new Set();
+    const pushItem = (item) => {
+      const k = `${(item.fa || '').trim()}|${norm(item.spoken || '')}`;
+      if (!item.fa || seen.has(k)) return;
+      seen.add(k);
+      pool.push(item);
+    };
+
+    state.lexicon.forEach((w) => pushItem({ spoken: w.spoken, fa: w.fa, phon: w.phon || '', it: w.it, lit: w.lit || '', ctx: w.ctx || 'slang', inLexicon: true }));
+    READING_DRILLS.forEach((d) => pushItem({ spoken: d.trans, fa: d.fa, phon: d.phon || '', it: d.it, lit: d.parts || '', ctx: d.ctx || 'slang' }));
+    VERBS.forEach((v) => {
+      pushItem({ spoken: v.inf, fa: v.faPast, phon: '', it: v.meaning, lit: `verbo · radice pres. ${v.presSpoken}- / pass. ${v.past}`, ctx: (v.ctx && v.ctx[0]) || 'verbi' });
+      (v.objects || []).forEach((o) => pushItem({ spoken: o.spoken, fa: o.fa, phon: '', it: o.it, lit: `usato con ${v.inf}`, ctx: (v.ctx && v.ctx[0]) || 'verbi' }));
+    });
+    TIME_MARKERS.filter((t) => t.fa).forEach((t) => pushItem({ spoken: t.spoken, fa: t.fa, phon: '', it: t.it, lit: 'marcatore temporale', ctx: 'lavoro' }));
+    ALPHABET_FAMILIES.forEach((f) => f.letters.forEach((lt) => {
+      pushItem({ spoken: lt.exTrans, fa: lt.exFa, phon: '', it: lt.exIt, lit: `esempio lettera ${lt.name} (${lt.ch})`, ctx: 'slang' });
+    }));
+    Object.values(LETTER_CONTEXT_NOTES).forEach((info) => {
+      (info.examples || []).forEach((ex) => pushItem({ spoken: ex.spoken, fa: ex.fa, phon: ex.phon || '', it: ex.it, lit: 'esempio alfabeto', ctx: 'slang' }));
+    });
+
+    const scored = pool.map((item) => {
+      const hay = norm(`${item.it} ${item.spoken} ${item.phon} ${item.lit}`);
+      const itN = norm(item.it);
+      const spN = norm(item.spoken);
+      let score = 0;
+      if (qRaw && item.fa.includes(qRaw)) score += 10;
+      if (qNorm && (itN === qNorm || spN === qNorm)) score += 12;
+      else if (qNorm && (itN.startsWith(qNorm) || spN.startsWith(qNorm))) score += 8;
+      else if (qNorm && hay.includes(qNorm)) score += 5;
+      if (tokens.length > 0) {
+        let hits = 0;
+        for (const t of tokens) {
+          if (hay.includes(t)) hits += 1;
+        }
+        if (hits > 0) score += hits * 2.5;
+      }
+      return { item, score };
+    }).filter((x) => x.score > 0);
+
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 4).map((x) => x.item);
+  };
+
+  // Smart Local-First + AI Dictionary ("Come si dice...?" via text OR voice!)
+  const runDictLookup = async (overrideText, forceOnline = false) => {
+    unlockAudioForIOS();
+    if (recordingTarget === 'dict') {
+      await finishDictVoice();
+      return;
+    }
+    const q = (typeof overrideText === 'string' ? overrideText : dictQuery).trim();
+    if (!q) {
+      notify('Scrivi una parola oppure tocca 🎙 e dilla a voce!');
+      return;
+    }
+    if (!forceOnline) {
+      const localHits = localDictionarySearch(q);
+      if (localHits.length > 0) {
+        setErrorBanner('');
+        setDictResult({ heard: q, candidates: localHits, source: 'local' });
+        return;
+      }
+    }
+    if (!state.apiKey) {
+      notify('Nessun risultato nel corpus locale · inserisci la Gemini API Key (⚙) per cercare online.');
+      setSettingsOpen(true);
+      return;
+    }
+    setDictLoading(true);
+    setErrorBanner('');
+    try {
+      const res = await lookupWordWithGemini({ queryText: q, apiKey: state.apiKey });
+      setDictResult({ ...res, source: 'ai' });
+    } catch (e) {
+      setErrorBanner('Dizionario AI: ' + (e?.message || 'errore ricerca'));
+    } finally {
+      setDictLoading(false);
+    }
+  };
+
+  const finishDictVoice = async () => {
+    if (recRef.current !== 'media') return;
+    try {
+      setRecordingTarget(null);
+      setVoiceLevel(0);
+      recRef.current = null;
+      setDictLoading(true);
+      setErrorBanner('');
+      const { base64, mimeType } = await stopMicRecording();
+      if (!base64) { setErrorBanner('Audio vuoto — riprova vicino al microfono.'); return; }
+      const res = await lookupWordWithGemini({ base64, mimeType, apiKey: state.apiKey });
+      setDictResult(res);
+      if (res?.heard) setDictQuery(res.heard);
+    } catch (e) {
+      setErrorBanner('Ricerca vocale: ' + (e?.message || 'errore'));
+    } finally {
+      setDictLoading(false);
+    }
+  };
+
+  const toggleDictVoice = async () => {
+    unlockAudioForIOS();
+    if (!state.apiKey) {
+      notify('Inserisci la Gemini API Key (⚙) per cercare a voce.');
+      setSettingsOpen(true);
+      return;
+    }
+    if (recordingTarget === 'dict') {
+      await finishDictVoice();
+      return;
+    }
+    try {
+      stopActiveAudio();
+      recRef.current = 'media';
+      setRecordingTarget('dict');
+      await startMicRecording(() => finishDictVoice(), (lvl) => setVoiceLevel(lvl));
+    } catch (e) {
+      recRef.current = null;
+      setRecordingTarget(null);
+      setErrorBanner('Microfono non consentito: abilitalo in Safari → Microfono.');
+    }
+  };
+
+  const addDictCandidate = (c) => {
+    const entry = {
+      id: 'ati_' + Date.now() + '_' + Math.floor(Math.random() * 99),
+      ctx: ['slang', 'cibo', 'luoghi', 'affetto', 'lavoro', 'verbi'].includes(c.ctx) ? c.ctx : 'slang',
+      lvl: state.currentLevel,
+      spoken: c.spoken || c.fa,
+      phon: c.phon || c.spoken || '',
+      std: c.spoken || '',
+      fa: c.fa || c.spoken || '',
+      it: c.it || '',
+      lit: c.lit || 'Trovata con Dizionario AI ZABĀN',
+      mastery: 0
+    };
+    setState((prev) => ({ ...prev, lexicon: [entry, ...prev.lexicon] }));
+    logEvent('Dizionario AI', entry.spoken, entry.it, true);
+    notify(`Aggiunta "${entry.spoken}" al tuo lessico!`);
+  };
+
+  // Save "+ Cattura da Ati" entry
+  const saveQuickCapture = () => {
+    if (!capSpoken.trim() || !capIt.trim()) {
+      notify('Inserisci almeno la parola parlata e il significato.');
+      return;
+    }
+    const entry = {
+      id: 'ati_' + Date.now(),
+      ctx: capCtx,
+      lvl: state.currentLevel,
+      spoken: capSpoken.trim(),
+      phon: capSpoken.trim(),
+      std: capSpoken.trim(),
+      fa: capFa.trim() || capSpoken.trim(),
+      it: capIt.trim(),
+      lit: capNote.trim() || 'Espressione colloquiale salvata',
+      mastery: 0
+    };
+    setState((prev) => ({ ...prev, lexicon: [entry, ...prev.lexicon] }));
+    logEvent('Nuova parola', entry.spoken, entry.it, true);
+    setCapSpoken(''); setCapIt(''); setCapFa(''); setCapNote('');
+    setCaptureOpen(false);
+    notify(`Salvata "${entry.spoken}" nelle tue parole!`);
+  };
+
+  // Live Chat (text fallback or keyboard drawer)
+  const sendLive = async (overrideText) => {
+    unlockAudioForIOS();
+    const rawTxt = typeof overrideText === 'string' ? overrideText : liveInput;
+    const txt = rawTxt.trim();
+    if (!txt || sending) return;
+    setLiveInput('');
+    const nextMsgs = [...liveMsgs, { who: 'user', text: txt }];
+    setLiveMsgs(nextMsgs);
+
+    if (state.apiKey) {
+      setSending(true);
+      setErrorBanner('');
+      try {
+        const sys = `${buildTeheranSysPrompt()} Rispondi SEMPRE in JSON valido: {"fa":"risposta breve e naturale in persiano parlato di Teheran","trans":"traslitterazione fedele tehraniana","phon":"guida fonetica sillabata per italiani","it":"traduzione italiana","corr":"breve correzione in italiano solo se serve (vuoto se perfetta)"}.`;
+        const conv = nextMsgs.slice(-10).map((m) => (m.who === 'user' ? `Utente: ${m.text}` : `Tutor: ${m.trans}`)).join('\n');
+        const parsed = await chatWithGemini(`${sys}\n\n${conv}\n\nRispondi in JSON:`, state.apiKey);
+        setLiveMsgs([...nextMsgs, { who: 'ai', ...parsed }]);
+        logEvent('Live AI', txt, parsed.it || 'Dialogo Live', !parsed.corr);
+        if (autoSpeak && parsed.fa) {
+          handleAudio(parsed.fa, true);
+        }
+      } catch (e) {
+        setErrorBanner('Chat Gemini: ' + (e?.message || 'errore connessione'));
+        setLiveMsgs([...nextMsgs, { who: 'ai', trans: 'Errore connessione Gemini', it: e?.message || 'Controlla la API Key nelle impostazioni.' }]);
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+
+    const deck = OFFLINE_DIALOGUES[globalCtx] || OFFLINE_DIALOGUES.all;
+    const cur = deck[Math.min(offlineStep, deck.length - 1)];
+    const ok = cur.kw.some((k) => norm(txt).includes(norm(k)));
+    logEvent('Dialogo · ' + globalCtx, txt, cur.it, ok, cur.model);
+    const corr = ok ? `✓ Naturale! Modello: "${cur.model}"` : `✕ Prova così (SOV): "${cur.model}"`;
+    const nextStep = offlineStep + 1;
+    setOfflineStep(nextStep);
+    if (nextStep < deck.length) {
+      setLiveMsgs([...nextMsgs, { who: 'ai', ...deck[nextStep], corr }]);
+    } else {
+      setLiveMsgs([
+        ...nextMsgs,
+        { who: 'ai', fa: 'آفرین! خیلی خوب بود!', trans: 'Āfarīn! Kheylī khūb būd!', phon: 'a-fa-rìn · khei-lì khùb bùd!', it: 'Bravo! Cambia contesto o collega Gemini API per dialoghi liberi.', corr }
+      ]);
+    }
+  };
+
+  // Quiz
+  const currentQuiz = QUIZ_BANK[quizIdx];
+  const quizPool = useMemo(() => [...currentQuiz.tokens, ...currentQuiz.distractors].sort((a, b) => a.localeCompare(b)), [quizIdx]);
+
+  const checkQuiz = () => {
+    const raw = quizInput.trim();
+    if (!raw) { notify('Scrivi, componi o detta la risposta.'); return; }
+    const n = norm(raw);
+    const isFa = /[\u0600-\u06FF]/.test(raw);
+    const ok = isFa ? (currentQuiz.acceptFa || []).some((a) => norm(a) === n) : currentQuiz.accept.some((a) => norm(a) === n);
+    setState((prev) => ({
+      ...prev,
+      quizStats: { attempts: prev.quizStats.attempts + 1, correct: prev.quizStats.correct + (ok ? 1 : 0) },
+      errors: ok ? prev.errors.filter((e) => e.italian !== currentQuiz.it) : prev.errors
+    }));
+    logEvent('Quiz SOV', raw, currentQuiz.it, ok, currentQuiz.tokens.join(' '));
+    setQuizResult({ raw, ok });
+  };
+
+  const nextQuiz = () => {
+    setQuizIdx((i) => (i + 1) % QUIZ_BANK.length);
+    setQuizSel([]); setQuizInput(''); setQuizResult(null); setQuizHintOpen(false);
+  };
+
+  // Alphabet & Reading
+  const filteredDrills = useMemo(() => {
+    const list = globalCtx === 'all' ? READING_DRILLS : READING_DRILLS.filter((d) => d.ctx === globalCtx);
+    return list.length ? list : READING_DRILLS;
+  }, [globalCtx]);
+
+  const activeDrill = filteredDrills[drillIdx % filteredDrills.length];
+  const drillOptions = useMemo(() => [activeDrill.trans, ...activeDrill.distractors].sort((a, b) => a.localeCompare(b)), [activeDrill]);
+  const ctxLetters = useMemo(() => new Set(filteredDrills.map((x) => x.fa).join('').split('')), [filteredDrills]);
+
+  // SOV
+  const availVerbs = useMemo(() => {
+    const list = globalCtx === 'all' ? VERBS : VERBS.filter((v) => v.ctx.includes(globalCtx));
+    return list.length ? list : VERBS;
+  }, [globalCtx]);
+
+  const activeVerb = availVerbs.find((v) => v.id === verbId) || availVerbs[0];
+  const activeObj = activeVerb.objects.find((o) => o.id === objId) || activeVerb.objects[0];
+  const activeSubj = SUBJECTS.find((s) => s.id === subjId) || SUBJECTS[0];
+  const activeTime = TIME_MARKERS.find((t) => t.id === timeId) || TIME_MARKERS[0];
+
+  const sovData = useMemo(() => {
+    const isSp = reg === 'spoken', isPres = tense === 'present', isNeg = pol === 'neg';
+    const useMi = isPres && !activeVerb.noMi;
+    const negPart = isNeg ? (useMi ? 'ne' : 'na') : '';
+    const miPart = useMi ? 'mi' : '';
+    const stem = isPres ? (isSp ? activeVerb.presSpoken : activeVerb.presStd) : activeVerb.past;
+    const end = isPres ? (activeSubj.id === 'u' ? (isSp ? activeSubj.endPresSpoken : activeSubj.endPresStd) : activeSubj.endPres) : activeSubj.endPast;
+    const objTxt = isSp ? activeObj.spoken : activeObj.std;
+    const timeTxt = isSp ? activeTime.spoken : activeTime.std;
+    const vWord = (activeVerb.compoundPrefix ? activeVerb.compoundPrefix + (activeVerb.compoundJoin ? '' : ' ') : '') + negPart + miPart + stem + end;
+    const fullTrans = [timeTxt, activeSubj.label, objTxt, vWord].filter(Boolean).join(' ');
+    const faVerb = (activeVerb.compoundFa ? activeVerb.compoundFa + (activeVerb.compoundJoin ? '' : ' ') : '') + (isNeg ? 'ن' : '') + (useMi ? 'می‌' : '') + (isPres ? activeVerb.faPres : activeVerb.faPast) + (activeSubj.id === 'u' ? (isPres ? activeSubj.endFaPres : activeSubj.endFaPast) : activeSubj.endFa);
+    const fullFa = [activeTime.fa, activeSubj.fa, activeObj.fa, faVerb].filter(Boolean).join(' ');
+    const itBase = isPres ? activeVerb.itPres[activeSubj.id] : activeVerb.itPast[activeSubj.id];
+    const itRaw = `${activeTime.it ? activeTime.it + ', ' : ''}${activeSubj.it.toLowerCase()} ${isNeg ? 'non ' : ''}${itBase} ${activeObj.it}.`;
+    const itClean = itRaw.charAt(0).toUpperCase() + itRaw.slice(1);
+    const note = activeVerb.noMi && isPres
+      ? `Eccezione (${activeVerb.inf}): al presente non usa "mi-"; negazione diretta con "na-".`
+      : isPres && isNeg ? `Presente negativo: "ne-" precede sempre "mi-" (ne-mi-${stem}${end}).`
+      : !isPres && isNeg ? `Passato negativo: "na-" sulla radice passata (na-${stem}${end}), senza mi-.`
+      : isPres ? `Presente: mi- + radice presente (${stem}) + desinenza (-${end}).`
+      : `Passato: radice passata (${stem}) + desinenza (${end || 'Ø'}), senza mi-.`;
+    return { negPart, miPart, stem, end, objTxt, timeTxt, fullTrans, fullFa, itClean, note };
+  }, [reg, tense, pol, activeVerb, activeObj, activeSubj, activeTime]);
+
+  // Lexicon
+  const filteredLex = useMemo(() => {
+    const q = norm(lexQuery);
+    return state.lexicon.filter((x) => {
+      if (globalCtx !== 'all' && x.ctx !== globalCtx) return false;
+      if (q && !norm(`${x.spoken} ${x.std} ${x.it} ${x.lit} ${x.fa}`).includes(q)) return false;
+      return true;
+    });
+  }, [state.lexicon, globalCtx, lexQuery]);
+
+  const proposals = useMemo(() => {
+    const pool = state.lexicon.filter((x) => x.mastery < 2 && x.lvl <= state.currentLevel + 1 && (globalCtx === 'all' || x.ctx === globalCtx));
+    const list = pool.length ? pool : state.lexicon.filter((x) => x.mastery < 2);
+    const out = [];
+    for (let i = 0; i < Math.min(3, list.length); i++) out.push(list[(propOffset + i) % list.length]);
+    return out;
+  }, [state.lexicon, state.currentLevel, globalCtx, propOffset]);
+
+  const cycleMastery = (id) => {
+    setState((prev) => ({
+      ...prev,
+      lexicon: prev.lexicon.map((x) => (x.id === id ? { ...x, mastery: (x.mastery + 1) % 3 } : x))
+    }));
+  };
+
+  const buildAIPrompt = () => {
+    const mastered = state.lexicon.filter((x) => x.mastery === 2).map((x) => x.spoken).slice(0, 12);
+    const review = state.lexicon.filter((x) => x.mastery === 0).map((x) => `${x.spoken} (${x.it})`).slice(0, 8);
+    return `Handover ZABĀN (Persiano Contemporaneo Teherani · LVL 0${activeLevelObj.num} ${activeLevelObj.name} · Contesto: ${activeCtxObj.label}):\n- Acquisiti: ${mastered.join(', ') || 'base'}.\n- Da ripassare: ${review.join(', ')}.\n- Errori aperti: ${state.errors.length ? state.errors.slice(0, 5).map((e) => `${e.italian} -> ${e.expected}`).join('; ') : 'nessuno'}.\nAvvia un dialogo naturale di 5 turni in Farsi parlato con pronuncia sillabata e correzione SOV.`;
+  };
+
+  const exportJSON = () => {
+    const { apiKey: _omitApiKey, ...safeState } = state;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(safeState, null, 2)], { type: 'application/json' }));
+    a.download = 'zaban_backup.json';
+    a.click();
+    notify('Backup esportato (API Key esclusa per sicurezza).');
+  };
+
+  const exportCSV = () => {
+    const head = 'Contesto;Livello;Parlato;Fonetica;Persiano;Italiano;Stato\n';
+    const rows = state.lexicon.map((x) => [x.ctx, x.lvl, x.spoken, x.phon, x.fa, x.it, M_LABELS[x.mastery]].map((v) => '"' + String(v || '').replace(/"/g, '""') + '"').join(';')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + head + rows], { type: 'text/csv;charset=utf-8;' }));
+    a.download = 'zaban_lessico.csv';
+    a.click();
+  };
+
+  const importJSON = (ev) => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const p = JSON.parse(r.result);
+        setState((prev) => ({
+          ...prev,
+          apiKey: prev.apiKey, // never overwrite or import API keys from backup files
+          lexicon: Array.isArray(p.lexicon) ? p.lexicon : prev.lexicon,
+          history: Array.isArray(p.history) ? p.history : prev.history,
+          errors: Array.isArray(p.errors) ? p.errors : prev.errors,
+          lettersStudied: Array.isArray(p.lettersStudied) ? p.lettersStudied : prev.lettersStudied
+        }));
+        notify('Backup importato (API Key locale mantenuta)!');
+      } catch (e) { notify('File JSON non valido.'); }
+    };
+    r.readAsText(f);
+  };
+
+  const acc = state.quizStats.attempts ? Math.round((state.quizStats.correct / state.quizStats.attempts) * 100) + '%' : '—';
+
+  return (
+    <div className={`app-shell ${state.easyPersian ? 'easy-fa' : ''} ${isLiveDark ? 'is-dark' : ''}`}>
+      {showSplash && (
+        <IwanSplash
+          onDone={() => {
+            try { sessionStorage.setItem('zaban_splash_seen', '1'); } catch (e) {}
+            setShowSplash(false);
+          }}
+        />
+      )}
+      {/* STICKY MINIMAL MASTHEAD (Logo always visible in navigation, adapts to Dark Live & Light modes) */}
+      <header className="masthead">
+        <div className="brand">
+          <ZabanLogo size={34} dark={isLiveDark} />
+          <div className="brand-text">
+            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.4</span></span>
+          </div>
+        </div>
+
+        <div className="row" style={{ gap: 6 }}>
+          <button
+            type="button"
+            className="focus-pill"
+            onClick={() => setCtxSheetOpen(true)}
+            aria-label="Scegli contesto e livello"
+          >
+            <SlidersHorizontal size={13} />
+            <span>{activeCtxObj.label}</span>
+            <span className="sep">·</span>
+            <span className="lapis-txt">L0{activeLevelObj.num}</span>
+          </button>
+
+          <button
+            type="button"
+            className="icon-trigger"
+            onClick={() => setCaptureOpen(true)}
+            title="Salva nuova espressione"
+            aria-label="Salva nuova espressione"
+          >
+            <Plus size={18} />
+          </button>
+
+          <button
+            type="button"
+            className={`icon-trigger ${state.apiKey ? 'signal' : ''}`}
+            onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }}
+            title="Setup AI Live"
+            aria-label="Impostazioni AI Live"
+          >
+            <Settings size={17} />
+          </button>
+        </div>
+      </header>
+
+      {/* DESKTOP NAV (Hidden on iPhone where Bottom Tab Bar takes over) */}
+      <nav className="desktop-nav">
+        {[
+          ['practice', 'Live AI'],
+          ['alphabet', 'Lettura & Alfabeto'],
+          ['builder', 'SOV & Sfida'],
+          ['lexicon', 'Lessico Vivo'],
+          ['diary', 'Diario']
+        ].map(([id, lbl]) => (
+          <button key={id} type="button" className={`nav-link ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
+            {lbl}
+          </button>
+        ))}
+      </nav>
+
+      {/* PROACTIVE LEVEL-UP PROPOSAL */}
+      {showUpgradePrompt && (
+        <div className="signal-strip">
+          <div>
+            <span className="kicker" style={{ color: 'var(--lapis)' }}>Pronto per avanzare</span>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>
+              Hai consolidato il Livello 0{state.currentLevel}. Vuoi passare a <strong>0{readiness.next} · {LEVELS[readiness.next - 1].name}</strong>?
+            </div>
+          </div>
+          <div className="row">
+            <button type="button" className="btn-plum sm" onClick={() => setLevel(readiness.next)}>Avanza →</button>
+            <button type="button" className="btn-ghost sm" onClick={() => setState((p) => ({ ...p, dismissedUpgradeFor: readiness.next }))}>Dopo</button>
+          </div>
+        </div>
+      )}
+
+      {/* PERSISTENT ERROR BANNER (stays readable until closed) */}
+      {errorBanner && (
+        <div className="signal-strip" style={{ borderLeftColor: 'var(--plum)' }}>
+          <span style={{ fontSize: 13, color: isLiveDark ? '#F2A3B3' : 'var(--plum)', fontWeight: 600 }}>{errorBanner}</span>
+          <button type="button" className="btn-ghost sm" onClick={() => setErrorBanner('')}><X size={14} /></button>
+        </div>
+      )}
+
+      {/* AUDIO FALLBACK NOTICE */}
+      {audioFallback && (
+        <div className="signal-strip">
+          <span style={{ fontSize: 13 }}>
+            {audioFallback.mode === 'tts-quota-exceeded'
+              ? <>Limite gratuito <strong>10 audio/giorno</strong> Gemini TTS raggiunto. Per audio offline illimitato attiva su iPhone <em>Impostazioni → Accessibilità → Leggi e pronuncia → Voci → Persiano</em>, oppure ascolta qui:</>
+              : <>Per la pronuncia reale in-app inserisci la <strong>Gemini API Key</strong> (gratis) oppure attiva la voce Persiano su iPhone:</>}
+          </span>
+          <div className="row">
+            <a className="btn-plum sm" href={audioFallback.url} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Ascolta</a>
+            <button type="button" className="btn-ghost sm" onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }}>Setup</button>
+            <button type="button" className="btn-ghost sm" onClick={() => setAudioFallback(null)}><X size={14} /></button>
+          </div>
+        </div>
+      )}
+
+      {/* ===================== 01 · IMMERSIVE ZERO-SCROLL DARK LIVE AI STAGE ===================== */}
+      {tab === 'practice' && (
+        <section className="view-enter">
+          <LiveStage
+            msgs={liveMsgs}
+            sending={sending}
+            isRecording={recordingTarget === 'live'}
+            isSpeaking={isSpeaking}
+            voiceLevel={voiceLevel}
+            autoSpeak={autoSpeak}
+            onToggleAutoSpeak={() => setAutoSpeak((v) => !v)}
+            hasApiKey={Boolean(state.apiKey)}
+            onStartVoice={startLiveVoice}
+            onStopVoice={stopLiveVoice}
+            onSendText={(txt) => sendLive(txt)}
+            onPlayFa={handleAudio}
+            onPlayIt={playItalianAudio}
+            onReset={() => handleGlobalCtxChange(globalCtx)}
+            onOpenCapture={() => setCaptureOpen(true)}
+            onOpenSettings={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }}
+          />
+        </section>
+      )}
+
+      {/* ===================== 02 · LETTURA & ALFABETO ===================== */}
+      {tab === 'alphabet' && (
+        <section className="view-enter" style={selectedLetter ? { paddingBottom: 340 } : undefined}>
+          <div className="drill-band action-stage">
+            <MuqarnasStagePattern />
+            <div className="row between" style={{ width: '100%' }}>
+              <span className="kicker" style={{ margin: 0 }}>{CONTEXTS.find((c) => c.id === activeDrill.ctx)?.label}</span>
+              <button type="button" className="btn-ghost sm" onClick={() => setShowDrillIt((v) => !v)}>
+                {showDrillIt ? <EyeOff size={14} /> : <Eye size={14} />}
+                <span>{showDrillIt ? 'Nascondi IT' : 'Mostra IT'}</span>
+              </button>
+            </div>
+
+            <div className="drill-fa">{activeDrill.fa}</div>
+            {showDrillIt && <div className="drill-it">{activeDrill.it}</div>}
+            {showParts && <div className="drill-parts">{activeDrill.parts}</div>}
+
+            <div className="drill-grid">
+              {drillOptions.map((opt) => (
+                <button key={opt} type="button" className="drill-choice" onClick={() => {
+                  const ok = opt === activeDrill.trans;
+                  setDrillFeedback({ ok, choice: opt });
+                  logEvent('Lettura · ' + activeDrill.ctx, `${activeDrill.fa} (${activeDrill.trans})`, activeDrill.it, ok);
+                }}>{opt}</button>
+              ))}
+            </div>
+
+            <div className="row center" style={{ marginTop: 14 }}>
+              <button type="button" className="btn-ghost" onClick={() => setShowParts((v) => !v)}>Scomponi</button>
+              <button type="button" className="btn-plum" onClick={() => handleAudio(activeDrill.fa)}><Volume2 size={15} /> Ascolta</button>
+              <button type="button" className="btn-ink" onClick={() => { setDrillIdx((i) => i + 1); setDrillFeedback(null); setShowParts(false); }}>Avanti <ChevronRight size={15} /></button>
+            </div>
+
+            {drillFeedback && (
+              <div className={`diag ${drillFeedback.ok ? 'ok' : 'err'}`} style={{ width: '100%', textAlign: 'left' }}>
+                <div className="diag-head">{drillFeedback.ok ? <><Check size={14} /> Esatto!</> : <><X size={14} /> Riprova</>}</div>
+                <p className="diag-body"><strong>{activeDrill.fa}</strong> ({activeDrill.parts}) = <strong>{activeDrill.trans}</strong> [{activeDrill.phon}] — <em>{activeDrill.it}</em>.</p>
+              </div>
+            )}
+          </div>
+
+          <div className="alphabet-hint">
+            <BookOpen size={13} />
+            <span>Tocca un carattere nella sua famiglia per aprire la scheda contestuale, gli esempi e l’ascolto.</span>
+          </div>
+
+          {ALPHABET_FAMILIES.map((fam) => {
+            const isFamOpen = Boolean(selectedLetter && popoverAnchor?.familyName === fam.name);
+            return (
+              <div key={fam.name} className="editorial-block family-block">
+                <div className="row between" style={{ marginBottom: 12 }}>
+                  <strong>{fam.name}</strong>
+                  <span className="mono-muted">{fam.note}</span>
+                </div>
+                <div className="letter-grid">
+                  {fam.letters.map((lt) => {
+                    const isSel = selectedLetter?.ch === lt.ch;
+                    const inCtx = globalCtx !== 'all' && ctxLetters.has(lt.ch);
+                    return (
+                      <button
+                        key={lt.ch}
+                        type="button"
+                        aria-expanded={isSel}
+                        className={`l-tile ${isSel ? 'active' : ''} ${!isSel && inCtx ? 'ctx-hit' : ''}`}
+                        onClick={(e) => openLetterPopover(lt, fam.name, e.currentTarget)}
+                      >
+                        <span className="lg">{lt.ch}</span>
+                        <span className="ls">{lt.sound}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {isFamOpen && (() => {
+                  const ctxInfo = LETTER_CONTEXT_NOTES[selectedLetter.ch];
+                  const primaryMatch = findLexiconMatch({ fa: selectedLetter.exFa, spoken: selectedLetter.exTrans });
+                  const drillMatch = READING_DRILLS.find((d) => d.fa === selectedLetter.exFa);
+                  const primaryWord = {
+                    id: primaryMatch?.id,
+                    fa: selectedLetter.exFa,
+                    spoken: selectedLetter.exTrans,
+                    phon: primaryMatch?.phon || drillMatch?.phon || '',
+                    it: selectedLetter.exIt
+                  };
+                  const seenFa = new Set([primaryWord.fa]);
+                  const noteExamples = (ctxInfo?.examples || []).filter((ex) => {
+                    if (seenFa.has(ex.fa)) return false;
+                    seenFa.add(ex.fa);
+                    return true;
+                  });
+                  const lexHits = state.lexicon
+                    .filter((w) => (w.fa || '').includes(selectedLetter.ch) && !seenFa.has(w.fa))
+                    .slice(0, 3);
+
+                  const renderWordChip = (w, key) => {
+                    const inLex = Boolean(findLexiconMatch(w));
+                    const isPlay = playingWordFa === w.fa;
+                    return (
+                      <div key={key} className={`ex-word-chip ${isPlay ? 'playing' : ''}`}>
+                        <button
+                          type="button"
+                          className="ex-word-play"
+                          onClick={() => playExampleWord(w.fa)}
+                          title="Tocca per ascoltare la pronuncia"
+                        >
+                          <span className="ex-word-left">
+                            <span className="ex-word-icon"><Volume2 size={15} /></span>
+                            <span className="ex-word-meta">
+                              <span className="ex-word-spoken">{w.spoken}</span>
+                              <span className="ex-word-sub">
+                                {w.phon && <span className="ex-word-phon">[{w.phon}]</span>}
+                                <span className="ex-word-it">{w.it}</span>
+                              </span>
+                            </span>
+                          </span>
+                          <span className="ex-word-fa">{renderHighlightedFa(w.fa, selectedLetter.ch)}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="ex-word-jump"
+                          onClick={() => jumpToLexiconWord(w)}
+                          title={inLex ? 'Apri parola nel Lessico e ascolta' : 'Apri nel Dizionario AI e ascolta'}
+                        >
+                          <span>{inLex ? 'Lessico' : 'Apri'}</span>
+                          <ArrowRight size={12} />
+                        </button>
+                      </div>
+                    );
+                  };
+
+                  return (
+                    <div
+                      className="letter-popover"
+                      ref={popoverRef}
+                      style={{ top: popoverAnchor.top }}
+                      role="dialog"
+                      aria-label={`Scheda lettera ${selectedLetter.name}`}
+                    >
+                      <div className="letter-popover-caret" style={{ left: popoverAnchor.caretLeft }} />
+                      <div className="row between" style={{ alignItems: 'flex-start' }}>
+                        <div>
+                          <div className="kicker">
+                            {selectedLetter.conn ? 'Connettore bidirezionale' : 'Non-connettore (solo a destra)'}
+                          </div>
+                          <div style={{ fontSize: 21, fontWeight: 700, lineHeight: 1.2 }}>
+                            {selectedLetter.name} · <span style={{ color: 'var(--plum)' }}>"{selectedLetter.sound}"</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="popover-close"
+                          onClick={() => { setSelectedLetter(null); setPopoverAnchor(null); }}
+                          aria-label="Chiudi scheda"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+
+                      <div className="forms-4">
+                        {['Isolata', 'Iniziale', 'Mediana', 'Finale'].map((lbl, idx) => (
+                          <div key={lbl} className="form-col">
+                            <div className="f-glyph">{selectedLetter.forms[idx]}</div>
+                            <div className="f-lbl">{lbl}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="ex-section-lbl">Parola esempio · tocca per ascoltare la fonetica</div>
+                      <div className="ex-word-list">
+                        {renderWordChip(primaryWord, `prim-${primaryWord.fa}`)}
+                      </div>
+
+                      <div className="letter-note-box">
+                        <strong>Quando si usa: </strong>
+                        {ctxInfo?.note ||
+                          `La lettera ${selectedLetter.name} (${selectedLetter.ch}) rende il suono "${selectedLetter.sound}". Tocca le parole qui sotto per ascoltarne subito la fonetica o aprirle nel Lessico.`}
+                        {noteExamples.length > 0 && (
+                          <div className="ex-word-list">
+                            {noteExamples.map((ex) => renderWordChip(ex, `note-${ex.fa}`))}
+                          </div>
+                        )}
+                      </div>
+
+                      {lexHits.length > 0 && (
+                        <>
+                          <div className="ex-section-lbl">Nel tuo lessico · 1 click per ascolto o scheda</div>
+                          <div className="ex-word-list">
+                            {lexHits.map((h) => renderWordChip(h, `lex-${h.id}`))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* ===================== 03 · COSTRUTTORE SOV, SFIDA & ERRORI ===================== */}
+      {tab === 'builder' && (
+        <section className="view-enter">
+          <div className="sub-nav" style={{ marginBottom: 14 }}>
+            <button type="button" className={`sub-link ${sovView === 'builder' ? 'active' : ''}`} onClick={() => setSovView('builder')}>Costruttore</button>
+            <button type="button" className={`sub-link ${sovView === 'quiz' ? 'active' : ''}`} onClick={() => setSovView('quiz')}>Sfida SOV</button>
+            <button type="button" className={`sub-link ${sovView === 'errors' ? 'active' : ''}`} onClick={() => setSovView('errors')}>
+              Errori {state.errors.length > 0 && <span className="lapis-txt">({state.errors.length})</span>}
+            </button>
+          </div>
+
+          {sovView === 'builder' && (
+            <>
+              <div className="drill-band action-stage" style={{ alignItems: 'flex-start', textAlign: 'left' }}>
+                <MuqarnasStagePattern />
+                <div className="row between" style={{ width: '100%', marginBottom: 12 }}>
+                  <div className="sub-nav" style={{ margin: 0, border: 'none' }}>
+                    <button type="button" className={`sub-link ${reg === 'spoken' ? 'active' : ''}`} onClick={() => setReg('spoken')}>Parlato</button>
+                    <button type="button" className={`sub-link ${reg === 'standard' ? 'active' : ''}`} onClick={() => setReg('standard')}>Standard</button>
+                  </div>
+                  <div className="row">
+                    <button type="button" className="btn-plum sm" onClick={() => handleAudio(sovData.fullFa)}><Volume2 size={14} /> Ascolta</button>
+                    <button type="button" className="btn-ghost sm" onClick={() => { logEvent('SOV', sovData.fullTrans, sovData.itClean, true); notify('Salvata!'); }}>Salva</button>
+                  </div>
+                </div>
+
+                <div className="sov-flow">
+                  {sovData.timeTxt && <div className="g-brick obj"><span className="gr">Tempo</span><span className="gt">{sovData.timeTxt}</span></div>}
+                  <div className="g-brick subj"><span className="gr">Sogg</span><span className="gt">{activeSubj.label}</span></div>
+                  <div className="g-brick obj"><span className="gr">Oggetto</span><span className="gt">{sovData.objTxt}</span></div>
+                  {activeVerb.compoundPrefix && <div className="g-brick obj"><span className="gr">Pre</span><span className="gt">{activeVerb.compoundPrefix}</span></div>}
+                  {sovData.negPart && <div className="g-brick neg"><span className="gr">Neg</span><span className="gt">{sovData.negPart}-</span></div>}
+                  {sovData.miPart && <div className="g-brick mi"><span className="gr">Pres</span><span className="gt">{sovData.miPart}-</span></div>}
+                  <div className="g-brick stem"><span className="gr">Radice</span><span className="gt">{sovData.stem}</span></div>
+                  {sovData.end && <div className="g-brick end"><span className="gr">Pers</span><span className="gt">-{sovData.end}</span></div>}
+                </div>
+
+                <div className="fa-display" style={{ width: '100%', paddingTop: 12, borderTop: '1px solid var(--rule)' }}>{sovData.fullFa}</div>
+                <div className="drill-it" style={{ margin: '6px 0' }}>{sovData.itClean}</div>
+                <p className="diag-body" style={{ margin: 0 }}>{sovData.note}</p>
+              </div>
+
+              <div className="ctrl-columns">
+                <div className="ctrl-group">
+                  <div className="kicker">Soggetto</div>
+                  <div className="row">{SUBJECTS.map((s) => <button key={s.id} type="button" className={`opt-link ${subjId === s.id ? 'active' : ''}`} onClick={() => setSubjId(s.id)}>{s.label} ({s.it})</button>)}</div>
+                </div>
+                <div className="ctrl-group">
+                  <div className="kicker">Tempo &amp; Polarità</div>
+                  <div className="row" style={{ marginBottom: 8 }}>
+                    <button type="button" className={`opt-link ${tense === 'present' ? 'active' : ''}`} onClick={() => setTense('present')}>Presente</button>
+                    <button type="button" className={`opt-link ${tense === 'past' ? 'active' : ''}`} onClick={() => setTense('past')}>Passato</button>
+                  </div>
+                  <div className="row">
+                    <button type="button" className={`opt-link ${pol === 'aff' ? 'active' : ''}`} onClick={() => setPol('aff')}>Affermativo</button>
+                    <button type="button" className={`opt-link ${pol === 'neg' ? 'active' : ''}`} onClick={() => setPol('neg')}>Negativo</button>
+                  </div>
+                </div>
+                <div className="ctrl-group">
+                  <div className="kicker">Tempo</div>
+                  <div className="row">{TIME_MARKERS.map((t) => <button key={t.id} type="button" className={`opt-link ${timeId === t.id ? 'active' : ''}`} onClick={() => setTimeId(t.id)}>{t.spoken || '—'}</button>)}</div>
+                </div>
+              </div>
+
+              <div className="ctrl-columns" style={{ gridTemplateColumns: '1.2fr 1fr' }}>
+                <div className="ctrl-group">
+                  <div className="kicker">Verbo ({availVerbs.length})</div>
+                  <div className="row">{availVerbs.map((v) => <button key={v.id} type="button" className={`opt-link ${activeVerb.id === v.id ? 'active' : ''}`} onClick={() => { setVerbId(v.id); setObjId(v.objects[0].id); }}>{v.inf} · {v.meaning}</button>)}</div>
+                </div>
+                <div className="ctrl-group">
+                  <div className="kicker">Oggetto / Situazione</div>
+                  <div className="row">{activeVerb.objects.map((o) => <button key={o.id} type="button" className={`opt-link ${activeObj.id === o.id ? 'active' : ''}`} onClick={() => setObjId(o.id)}>{o.spoken} ({o.it})</button>)}</div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {sovView === 'quiz' && (
+            <div className="editorial-block action-stage">
+              <MuqarnasStagePattern />
+              <div className="row between" style={{ marginBottom: 6 }}>
+                <span className="kicker" style={{ margin: 0 }}>{quizIdx + 1}/{QUIZ_BANK.length} · {currentQuiz.tag}</span>
+                <button type="button" className="inline-audio" onClick={() => handleAudio(currentQuiz.fa)}><Volume2 size={13} /> Modello</button>
+              </div>
+              <div className="serif-big">{currentQuiz.it}</div>
+
+              <div className="tray ans">
+                {quizSel.length === 0
+                  ? <span className="tray-hint">Tocca i mattoncini in ordine SOV oppure usa 🎙</span>
+                  : quizSel.map((idx, pos) => (
+                    <button key={pos} type="button" className="tok" onClick={() => {
+                      const next = quizSel.filter((_, p) => p !== pos);
+                      setQuizSel(next); setQuizInput(next.map((k) => quizPool[k]).join(' '));
+                    }}>{quizPool[idx]}</button>
+                  ))}
+              </div>
+              <div className="tray">
+                {quizPool.map((tok, i) => (
+                  <button key={i} type="button" className={`tok ${quizSel.includes(i) ? 'used' : ''}`} onClick={() => {
+                    const next = [...quizSel, i];
+                    setQuizSel(next); setQuizInput(next.map((k) => quizPool[k]).join(' '));
+                  }}>{tok}</button>
+                ))}
+              </div>
+
+              <div className="composer-bar" style={{ marginTop: 12 }}>
+                <button type="button" className={`mic-trigger ${recordingTarget === 'quiz' ? 'rec' : ''}`} onClick={() => toggleMic('quiz', setQuizInput)}>
+                  {recordingTarget === 'quiz' ? <MicOff size={18} /> : <Mic size={18} />}
+                </button>
+                <input type="text" className="line-input" value={quizInput} onChange={(e) => setQuizInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && checkQuiz()} placeholder="Scrivi o detta..." />
+              </div>
+
+              <div className="row" style={{ marginTop: 14 }}>
+                <button type="button" className="btn-plum" onClick={checkQuiz}>Verifica</button>
+                <button type="button" className="btn-ghost" onClick={() => setQuizHintOpen((v) => !v)}>Aiuto</button>
+                <button type="button" className="btn-ghost" onClick={() => { setQuizSel([]); setQuizInput(''); setQuizResult(null); }}>Pulisci</button>
+                <button type="button" className="btn-ink" onClick={nextQuiz}>Avanti <ArrowRight size={14} /></button>
+              </div>
+
+              {quizHintOpen && <div className="diag info"><strong>Aiuto:</strong> {currentQuiz.hint}</div>}
+              {quizResult && <DiagnosticBlock userRaw={quizResult.raw} targetTokens={currentQuiz.tokens} explain={currentQuiz.explain} isOk={quizResult.ok} />}
+            </div>
+          )}
+
+          {sovView === 'errors' && (
+            <div className="editorial-block">
+              {state.errors.length === 0 ? (
+                <p className="serif-lead">Nessun errore aperto. Ottimo ritmo!</p>
+              ) : (
+                state.errors.map((e, i) => (
+                  <div key={i} className="list-row">
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{e.italian}</div>
+                      <div style={{ color: 'var(--ok)', fontWeight: 600 }}>{e.expected}</div>
+                      <div style={{ fontSize: 13, color: 'var(--plum)' }}>Avevi scritto: {e.lastAttempt}</div>
+                    </div>
+                    <button type="button" className="btn-ghost sm" onClick={() => setState((prev) => ({ ...prev, errors: prev.errors.filter((_, idx) => idx !== i) }))}>
+                      <Check size={14} /> Risolto
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ===================== 04 · LESSICO VIVO ===================== */}
+      {tab === 'lexicon' && (
+        <section className="view-enter">
+          {/* BOX 1 (PALCO CREMISI): DIZIONARIO AI VOCALE & TESTUALE ("Come si dice...?") */}
+          <div className="action-stage">
+            <MuqarnasStagePattern />
+            <div className="row between" style={{ marginBottom: 4 }}>
+              <span className="kicker" style={{ margin: 0 }}>
+                <Sparkles size={11} style={{ display: 'inline', marginRight: 5 }} />
+                Dizionario AI · Come si dice in Farsi di Teheran?
+              </span>
+              <button type="button" className="btn-ghost sm" onClick={() => setCaptureOpen(true)}><Plus size={13} /> Manuale</button>
+            </div>
+            <p className="mono-muted" style={{ margin: '2px 0 8px' }}>
+              Detta a voce o scrivi in italiano (es. “bicchiere”, “sto guardando un film”) o in Farsi approssimativo: ZABĀN trova l’espressione e la aggiungi al tuo lessico.
+            </p>
+
+            <div className={`dict-search-row ${recordingTarget === 'dict' ? 'rec' : ''}`}>
+              <button
+                type="button"
+                className={`mic-trigger ${recordingTarget === 'dict' ? 'rec' : ''}`}
+                style={{ width: 36, height: 36, minHeight: 36 }}
+                onClick={toggleDictVoice}
+                aria-label={recordingTarget === 'dict' ? 'Ferma registrazione' : 'Detta parola da cercare'}
+                title={recordingTarget === 'dict' ? 'Ferma registrazione' : 'Detta parola da cercare'}
+              >
+                {recordingTarget === 'dict' ? <MicOff size={17} /> : <Mic size={17} />}
+              </button>
+              <input
+                type="text"
+                className="dict-input"
+                value={dictQuery}
+                onChange={(e) => setDictQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && runDictLookup()}
+                placeholder={recordingTarget === 'dict' ? '● Ti ascolto… pronuncia la parola' : 'Scrivi o tocca 🎙 (IT o Farsi)…'}
+              />
+              <button type="button" className="dict-pill-btn" onClick={() => runDictLookup()} disabled={dictLoading}>
+                {recordingTarget === 'dict' ? (
+                  <><Send size={12} /> Ferma &amp; Cerca</>
+                ) : (
+                  <><Sparkles size={13} /> {dictLoading ? '...' : 'Chiedi AI'}</>
+                )}
+              </button>
+            </div>
+
+            {dictResult && Array.isArray(dictResult.candidates) && dictResult.candidates.length > 0 && (
+              <div className="dict-results">
+                <div className="row between">
+                  <span className="mono-muted">
+                    {dictResult.source === 'local'
+                      ? `✓ Trovato nel corpus locale (0 crediti) · “${dictResult.heard}”`
+                      : `È questa l’espressione che intendevi? ${dictResult.heard ? `(“${dictResult.heard}”)` : ''}`}
+                  </span>
+                  <div className="row" style={{ gap: 6 }}>
+                    {dictResult.source === 'local' && (
+                      <button type="button" className="btn-ghost sm" onClick={() => runDictLookup(dictResult.heard, true)} disabled={dictLoading}>
+                        <Sparkles size={12} /> Cerca anche online
+                      </button>
+                    )}
+                    <button type="button" className="btn-ghost sm" onClick={() => setDictResult(null)}><X size={13} /></button>
+                  </div>
+                </div>
+                {dictResult.candidates.map((c, idx) => (
+                  <div key={idx} className="dict-card">
+                    <div className="dict-card-head">
+                      <strong style={{ fontSize: 18 }}>{c.spoken}</strong>
+                      <span className="fa-inline" style={{ color: '#F4F1EA' }}>{c.fa}</span>
+                    </div>
+                    <div className="it-ochre" style={{ fontWeight: 600 }}>{c.it}</div>
+                    <div className="mono-muted">{c.phon}{c.lit ? ` · ${c.lit}` : ''}</div>
+                    <div className="row" style={{ marginTop: 8, gap: 10 }}>
+                      <button type="button" className="inline-audio" onClick={() => handleAudio(c.fa)}><Volume2 size={13} /> Farsi</button>
+                      <button type="button" className="inline-audio" style={{ color: 'rgba(244,241,234,0.7)' }} onClick={() => playItalianAudio(c.it)}>IT</button>
+                      <button type="button" className="dict-pill-btn" style={{ marginLeft: 'auto', padding: '6px 13px', minHeight: 32 }} onClick={() => addDictCandidate(c)}>
+                        <Plus size={13} /> Aggiungi al Lessico
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* BOX 2 (SEPARATO): PROPOSTE DA ALLENARE */}
+          <div className="proposals-box">
+            <div className="row between" style={{ marginBottom: 10 }}>
+              <span className="kicker" style={{ margin: 0, color: 'var(--lapis)' }}>Proposte da allenare · Livello 0{activeLevelObj.num}</span>
+              <button type="button" className="btn-ghost sm" onClick={() => setPropOffset((o) => o + 3)}>Altre ↻</button>
+            </div>
+            <div className="ctrl-columns" style={{ marginBottom: 0 }}>
+              {proposals.map((p) => (
+                <div key={p.id} className="prop-col">
+                  <div className="row between"><strong style={{ fontSize: 17 }}>{p.spoken}</strong><span className="fa-inline">{p.fa}</span></div>
+                  <div className="it-ochre">{p.it}</div>
+                  <div className="mono-muted" style={{ marginBottom: 8 }}>{p.phon}</div>
+                  <div className="row">
+                    <button type="button" className="inline-audio" onClick={() => handleAudio(p.fa)}><Volume2 size={12} /> FA</button>
+                    <button type="button" className="inline-audio" style={{ color: 'var(--muted)' }} onClick={() => playItalianAudio(p.it)}>IT</button>
+                    <button type="button" className="btn-ghost sm" onClick={() => cycleMastery(p.id)}>{M_LABELS[p.mastery]}</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* BOX 3: LE TUE PAROLE SALVATE + CERCA NEL TUO LESSICO */}
+          {state.lexicon.some((x) => x.id.startsWith('ati_')) && (
+            <div className="editorial-block" style={{ paddingTop: 6 }}>
+              <div className="row between" style={{ marginBottom: 10 }}>
+                <span className="kicker" style={{ margin: 0, color: 'var(--plum)' }}>
+                  Le tue parole salvate ({state.lexicon.filter((x) => x.id.startsWith('ati_')).length})
+                </span>
+                <button type="button" className="btn-ghost sm" onClick={() => setCaptureOpen(true)}><Plus size={13} /> Nuova</button>
+              </div>
+              {state.lexicon.filter((x) => x.id.startsWith('ati_')).map((x) => (
+                <div key={x.id} id={`lex-item-${x.id}`} className={`lex-row ${highlightedLexId === x.id ? 'lex-highlight' : ''}`}>
+                  <div><div style={{ fontWeight: 700, fontSize: 17 }}>{x.spoken}</div><div className="mono-muted">{x.lit}</div></div>
+                  <div className="fa-inline" style={{ textAlign: 'right' }}>{x.fa}</div>
+                  <div className="it-ochre">{x.it}</div>
+                  <div className="row">
+                    <button type="button" className="inline-audio" onClick={() => handleAudio(x.fa)}><Volume2 size={13} /> FA</button>
+                    <button type="button" className="inline-audio" style={{ color: 'var(--muted)' }} onClick={() => playItalianAudio(x.it)}>IT</button>
+                    <button type="button" className="btn-ghost sm" onClick={() => cycleMastery(x.id)}>{M_LABELS[x.mastery]}</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ARCHIVIO COMPLETO + RICERCA INTERNA NEL LESSICO */}
+          <div className="row between" style={{ marginTop: 18, marginBottom: 8 }}>
+            <span className="kicker" style={{ margin: 0 }}>
+              Cerca nel tuo lessico · {filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter).length} di {state.lexicon.length} voci
+            </span>
+            {globalCtx !== 'all' && (
+              <button type="button" className="inline-audio" onClick={() => handleGlobalCtxChange('all')}>
+                Tutti i contesti ({state.lexicon.length})
+              </button>
+            )}
+          </div>
+
+          <input type="text" className="line-input" style={{ width: '100%', margin: '2px 0 10px' }} value={lexQuery} onChange={(e) => setLexQuery(e.target.value)} placeholder="Cerca tra le tue parole salvate e l’archivio (italiano o Farsi)..." />
+
+          <div className="sub-nav" style={{ marginBottom: 12 }}>
+            {[['all', 'Tutte'], ['0', 'Da ripassare'], ['1', 'In corso'], ['2', 'Acquisite']].map(([val, lbl]) => (
+              <button key={val} type="button" className={`sub-link ${lexMasteryFilter === val ? 'active' : ''}`} onClick={() => setLexMasteryFilter(val)}>
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          <div>
+            {filteredLex
+              .filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter)
+              .map((x) => (
+                <div key={x.id} id={!x.id.startsWith('ati_') ? `lex-item-${x.id}` : undefined} className={`lex-row ${highlightedLexId === x.id ? 'lex-highlight' : ''}`}>
+                  <div><div style={{ fontWeight: 700, fontSize: 17 }}>{x.spoken}</div><div className="mono-muted">{x.phon}</div></div>
+                  <div className="fa-inline" style={{ textAlign: 'right' }}>{x.fa}</div>
+                  <div style={{ fontSize: 13, color: 'var(--muted)' }}>{x.lit}</div>
+                  <div className="it-ochre">{x.it}</div>
+                  <div className="row">
+                    <button type="button" className="inline-audio" onClick={() => handleAudio(x.fa)}><Volume2 size={13} /> FA</button>
+                    <button type="button" className="inline-audio" style={{ color: 'var(--muted)' }} onClick={() => playItalianAudio(x.it)}>IT</button>
+                    <button type="button" className="btn-ghost sm" onClick={() => cycleMastery(x.id)}>{M_LABELS[x.mastery]}</button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
+
+      {/* ===================== 05 · DIARIO ===================== */}
+      {tab === 'diary' && (
+        <section className="view-enter">
+          <div className="kpi-band action-stage">
+            <MuqarnasStagePattern />
+            <div><div className="kicker">Livello</div><div className="kpi-num">0{activeLevelObj.num} · {activeLevelObj.name}</div></div>
+            <div><div className="kicker">Pratica</div><div className="kpi-num">{state.history.length}</div></div>
+            <div><div className="kicker">Accuratezza</div><div className="kpi-num">{acc}</div></div>
+            <div><div className="kicker">Lettere</div><div className="kpi-num">{state.lettersStudied.length}/32</div></div>
+          </div>
+
+          <div className="editorial-block">
+            <div className="kicker" style={{ color: 'var(--lapis)' }}>AI Live + Voce Neurale Persiana (60s da iPhone)</div>
+            <ol className="guide-list">
+              <li>Apri <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer"><strong>aistudio.google.com/apikey</strong></a> ed entra con Google.</li>
+              <li>Tocca <strong>Create API key</strong> (gratuita) e copia il codice <code>AIza...</code>.</li>
+              <li>Tocca l’ingranaggio ⚙ in alto a destra → incolla → <strong>Salva</strong>.</li>
+            </ol>
+            <button type="button" className="btn-plum sm" onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }}>Apri Setup AI Live</button>
+          </div>
+
+          <div className="editorial-block">
+            <div className="kicker">Handover per Gemini &amp; Backup</div>
+            <textarea className="prompt-box" readOnly value={buildAIPrompt()} />
+            <div className="row" style={{ marginTop: 12 }}>
+              <button type="button" className="btn-plum sm" onClick={() => { navigator.clipboard?.writeText(buildAIPrompt()); notify('Prompt copiato!'); }}><Copy size={13} /> Copia Prompt</button>
+              <button type="button" className="btn-ghost sm" onClick={exportJSON}><Download size={13} /> JSON</button>
+              <button type="button" className="btn-ghost sm" onClick={exportCSV}><Download size={13} /> CSV</button>
+              <label className="btn-ghost sm" style={{ cursor: 'pointer' }}><Upload size={13} /> Importa<input type="file" accept=".json" onChange={importJSON} style={{ display: 'none' }} /></label>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* MOBILE BOTTOM BAR */}
+      <nav className="mobile-nav" aria-label="Navigazione iPhone">
+        <button type="button" className={`m-tab ${tab === 'practice' ? 'active' : ''}`} onClick={() => setTab('practice')}><MessageCircle size={20} /><span>Live AI</span></button>
+        <button type="button" className={`m-tab ${tab === 'alphabet' ? 'active' : ''}`} onClick={() => setTab('alphabet')}><BookOpen size={20} /><span>Alfabeto</span></button>
+        <button type="button" className={`m-tab ${tab === 'builder' ? 'active' : ''}`} onClick={() => setTab('builder')}><Layers size={20} /><span>SOV</span></button>
+        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={20} /><span>Lessico</span></button>
+        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={20} /><span>Diario</span></button>
+      </nav>
+
+      {/* BOTTOM SHEET 1: CONTESTO, LIVELLO & LEGGIBILITÀ */}
+      {ctxSheetOpen && (
+        <div className="sheet-bg" onClick={(e) => e.target === e.currentTarget && setCtxSheetOpen(false)}>
+          <div className="sheet">
+            <div className="sheet-handle" />
+            <div className="row between" style={{ marginBottom: 14 }}>
+              <strong>Contesto &amp; Livello</strong>
+              <button type="button" className="btn-ghost sm" onClick={() => setCtxSheetOpen(false)}><X size={16} /></button>
+            </div>
+
+            <div className="kicker">1 · Scegli la situazione (sincronizza tutta l’app)</div>
+            <div className="sheet-grid">
+              {CONTEXTS.map((c) => (
+                <button key={c.id} type="button" className={`sheet-opt ${globalCtx === c.id ? 'active' : ''}`} onClick={() => { handleGlobalCtxChange(c.id); setCtxSheetOpen(false); }}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="kicker" style={{ marginTop: 18 }}>2 · Livello ({readiness.pct}% pronto per il successivo)</div>
+            <div className="progress-track"><div className="progress-fill" style={{ width: `${readiness.pct}%` }} /></div>
+            {LEVELS.map((lv) => (
+              <button key={lv.num} type="button" className={`lvl-opt ${state.currentLevel === lv.num ? 'active' : ''}`} onClick={() => setLevel(lv.num)}>
+                <div><strong>0{lv.num} · {lv.name}</strong><div className="lvl-desc">{lv.desc}</div></div>
+                {state.currentLevel === lv.num && <Check size={15} />}
+              </button>
+            ))}
+
+            <div className="row between" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>Caratteri persiani ampi</span>
+              <button type="button" className="btn-ghost sm" onClick={() => setState((p) => ({ ...p, easyPersian: !p.easyPersian }))}>
+                <span className="lapis-txt">{state.easyPersian ? 'ATTIVO' : 'COMPATTO'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM SHEET 2: "+ NUOVA ESPRESSIONE" */}
+      {captureOpen && (
+        <div className="sheet-bg" onClick={(e) => e.target === e.currentTarget && setCaptureOpen(false)}>
+          <div className="sheet">
+            <div className="sheet-handle" />
+            <div className="row between" style={{ marginBottom: 10 }}>
+              <strong>+ Nuova espressione</strong>
+              <button type="button" className="btn-ghost sm" onClick={() => setCaptureOpen(false)}><X size={16} /></button>
+            </div>
+            <p className="diag-body" style={{ marginBottom: 12 }}>Salva al volo una parola o frase colloquiale: entrerà subito nel tuo lessico e nel contesto di Live AI.</p>
+
+            <input type="text" className="line-input" style={{ width: '100%', marginBottom: 10 }} value={capSpoken} onChange={(e) => setCapSpoken(e.target.value)} placeholder="Come suona (es. ghorbūnet beram)..." />
+            <input type="text" className="line-input" style={{ width: '100%', marginBottom: 10 }} value={capIt} onChange={(e) => setCapIt(e.target.value)} placeholder="Significato in italiano..." />
+            <input type="text" className="line-input" style={{ width: '100%', marginBottom: 10 }} dir="rtl" value={capFa} onChange={(e) => setCapFa(e.target.value)} placeholder="Scrittura persiana (opzionale)..." />
+            <input type="text" className="line-input" style={{ width: '100%', marginBottom: 12 }} value={capNote} onChange={(e) => setCapNote(e.target.value)} placeholder="Nota o contesto d'uso (opzionale)..." />
+
+            <div className="row between">
+              <select value={capCtx} onChange={(e) => setCapCtx(e.target.value)} style={{ fontFamily: 'var(--f-mono)', fontSize: 11, background: 'transparent', border: 'none', borderBottom: '1px solid var(--rule-strong)', padding: '6px 0', color: 'var(--ink)' }}>
+                {CONTEXTS.filter((c) => c.id !== 'all').map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+              <button type="button" className="btn-plum" onClick={saveQuickCapture}>Salva nel Lessico</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SETTINGS MODAL */}
+      {settingsOpen && (
+        <div className="sheet-bg" onClick={(e) => e.target === e.currentTarget && setSettingsOpen(false)}>
+          <div className="sheet">
+            <div className="sheet-handle" />
+            <div className="row between" style={{ marginBottom: 10 }}>
+              <strong>AI Live &amp; Voce Neurale Persiana</strong>
+              <button type="button" className="btn-ghost sm" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
+            </div>
+            <p className="diag-body" style={{ marginBottom: 12 }}>
+              Con la chiave gratuita di Google AI Studio attivi <strong>Gemini Flash Live</strong> (con fallback automatico tra i modelli gratuiti) e la <strong>pronuncia vocale persiana reale</strong>.
+            </p>
+            <div style={{ marginBottom: 14 }}>
+              <a className="inline-audio" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+                <ExternalLink size={13} /> Apri Google AI Studio (gratis)
+              </a>
+            </div>
+            <input type="password" className="line-input" style={{ width: '100%', marginBottom: 12 }} value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} placeholder="Incolla AIza..." />
+            {(() => {
+              const packInfo = getOfflinePackStatus();
+              return (
+                <div className="mono-muted" style={{ marginBottom: 8 }}>
+                  Pacchetto audio esterno (`zaban-audio-pack.json`):{' '}
+                  {packInfo.status === 'ready'
+                    ? <strong>✓ {packInfo.count} parole/frasi pronte offline (0 crediti)</strong>
+                    : packInfo.status === 'loading'
+                      ? 'Caricamento in corso…'
+                      : 'Non trovato nella root GitHub (carica zaban-audio-pack.json una volta)'}
+                </div>
+              );
+            })()}
+            <div className="mono-muted" style={{ marginBottom: 12 }}>
+              Cache Live AI salvata su iPhone: <strong>{cachedAudioCount} clip</strong>
+            </div>
+            <div className="row between" style={{ marginBottom: 16, paddingTop: 10, borderTop: '1px solid var(--rule)' }}>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>Test audio offline esterno (0 API)</span>
+              <button
+                type="button"
+                className="btn-ghost sm"
+                onClick={() => {
+                  unlockAudioForIOS();
+                  handleAudio('سلام');
+                  notify('Test audio offline (سلام)');
+                }}
+              >
+                <Volume2 size={13} /> Testa سلام
+              </button>
+            </div>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn-ghost" onClick={async () => { clearTtsCooldown(); const r = await testGeminiKey(keyDraft.trim()); notify(r.message); }}>Testa chiave</button>
+              <button type="button" className="btn-ghost" onClick={() => { setKeyDraft(''); setState((p) => ({ ...p, apiKey: '' })); notify('Rimossa.'); }}>Rimuovi</button>
+              <button type="button" className="btn-plum" onClick={() => { clearTtsCooldown(); setState((p) => ({ ...p, apiKey: keyDraft.trim() })); setSettingsOpen(false); notify(keyDraft.trim() ? 'AI Live attivato!' : 'Salvato.'); }}>Salva</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
