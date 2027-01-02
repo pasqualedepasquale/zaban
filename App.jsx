@@ -227,6 +227,7 @@ function loadState() {
         currentLevel: p.currentLevel || 1,
         dismissedUpgradeFor: p.dismissedUpgradeFor || 0,
         guidedStep: Number.isInteger(p.guidedStep) ? Math.min(4, Math.max(0, p.guidedStep)) : 0,
+        readingCompleted: Array.isArray(p.readingCompleted) ? p.readingCompleted : [],
         easyPersian: p.easyPersian !== false,
         preferLocalTts: p.preferLocalTts !== false,
         lexicon: dedupeLexicon([...(p.lexicon || []), ...INITIAL_LEXICON.filter((x) => !ids.has(x.id)), ...SUPPLEMENTAL_LEXICON]),
@@ -242,6 +243,7 @@ function loadState() {
     currentLevel: 1,
     dismissedUpgradeFor: 0,
     guidedStep: 0,
+    readingCompleted: [],
     easyPersian: true,
     preferLocalTts: true,
     lexicon: dedupeLexicon([...JSON.parse(JSON.stringify(INITIAL_LEXICON)), ...SUPPLEMENTAL_LEXICON]),
@@ -417,6 +419,9 @@ export default function App() {
   const [lexInitialFilter, setLexInitialFilter] = useState('all');
   const [builderContextFilter, setBuilderContextFilter] = useState('all');
   const [dialogueReplyOpen, setDialogueReplyOpen] = useState(false);
+  const [dialogueFeedback, setDialogueFeedback] = useState(null);
+  const [dialogueSending, setDialogueSending] = useState(false);
+  const [settingsAdvancedOpen, setSettingsAdvancedOpen] = useState(false);
   const [lexSort, setLexSort] = useState('spoken');
   const [highlightedLexId, setHighlightedLexId] = useState(null);
   const [propOffset, setPropOffset] = useState(0);
@@ -514,7 +519,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (tab !== 'alphabet') {
+    if (tab !== 'alphabet' && tab !== 'writing') {
       setSelectedLetter(null);
       setPopoverAnchor(null);
     }
@@ -1183,7 +1188,7 @@ export default function App() {
         <div className="brand">
           <ZabanLogo size={34} dark={isLiveDark} />
           <div className="brand-text">
-            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.7</span></span>
+            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.8</span></span>
           </div>
         </div>
 
@@ -1199,26 +1204,6 @@ export default function App() {
             <span className="sep">·</span>
             <span className="lapis-txt">L0{activeLevelObj.num}</span>
           </button>
-
-          <button
-            type="button"
-            className="icon-trigger"
-            onClick={() => setCaptureOpen(true)}
-            title="Salva nuova espressione"
-            aria-label="Salva nuova espressione"
-          >
-            <Plus size={18} />
-          </button>
-
-          <button
-            type="button"
-            className={`icon-trigger ${state.apiKey ? 'signal' : ''}`}
-            onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }}
-            title="Setup AI Live"
-            aria-label="Impostazioni AI Live"
-          >
-            <Settings size={17} />
-          </button>
         </div>
       </header>
 
@@ -1226,12 +1211,13 @@ export default function App() {
       <nav className="desktop-nav">
         {[
           ['home', 'Home'],
-          ['alphabet', 'Alfabeto'],
+          ['alphabet', 'Lettura'],
+          ['writing', 'Scrittura'],
           ['builder', 'Grammatica'],
-          ['lexicon', 'Vocabolario'],
+          ['lexicon', 'Lessico personale'],
           ['dialogues', 'Dialoghi'],
           ['practice', 'Live Speaking'],
-          ['diary', 'Diario']
+          ['diary', 'Progressi']
         ].map(([id, lbl]) => (
           <button key={id} type="button" className={`nav-link ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
             {lbl}
@@ -1305,10 +1291,11 @@ export default function App() {
             <button type="button" className="btn-plum home-start" onClick={() => openGuidedStep()}>{guidedStepInfo.cta} <ArrowRight size={16} /></button>
             <div className="home-footnote">Il percorso resta salvato su questo dispositivo: puoi interromperlo e riprenderlo quando vuoi.</div>
           </div>
-          <div className="home-section-heading"><div><span className="kicker">ESPLORA IN LIBERTÀ</span><h2>Le tue aree di apprendimento</h2></div><span className="home-count">06 MODULI</span></div>
+          <div className="home-section-heading"><div><span className="kicker">ESPLORA IN LIBERTÀ</span><h2>Le tue aree di apprendimento</h2></div><span className="home-count">07 MODULI</span></div>
           <div className="home-module-grid">
-            <button type="button" className="home-module" onClick={() => setTab('alphabet')}><span className="home-module-icon"><BookOpen size={21}/></span><span className="home-module-title">Alfabeto</span><span className="home-module-desc">Leggere e scrivere in persiano</span><ArrowRight size={16} className="home-module-arrow"/></button>
-            <button type="button" className="home-module" onClick={() => setTab('lexicon')}><span className="home-module-icon"><List size={21}/></span><span className="home-module-title">Vocabolario</span><span className="home-module-desc">Parole ed espressioni di Teheran</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => setTab('alphabet')}><span className="home-module-icon"><BookOpen size={21}/></span><span className="home-module-title">Lettura</span><span className="home-module-desc">Riconoscere parole, suoni e combinazioni</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => setTab('writing')}><span className="home-module-icon"><BookOpen size={21}/></span><span className="home-module-title">Scrittura</span><span className="home-module-desc">Lettere, forme e combinazioni</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => setTab('lexicon')}><span className="home-module-icon"><List size={21}/></span><span className="home-module-title">Lessico personale</span><span className="home-module-desc">Parole, espressioni e frasi salvate</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module" onClick={() => setTab('builder')}><span className="home-module-icon"><Layers size={21}/></span><span className="home-module-title">Grammatica</span><span className="home-module-desc">Costruire frasi e comprenderne la struttura</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module" onClick={() => { setDialogueIdx(0); setTab('dialogues'); }}><span className="home-module-icon"><Headphones size={21}/></span><span className="home-module-title">Dialoghi</span><span className="home-module-desc">Ascoltare, leggere e imitare</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module home-module-featured" onClick={() => setTab('practice')}><span className="home-module-icon"><Mic size={21}/></span><span className="home-module-title">Live Speaking</span><span className="home-module-desc">Mettere in pratica ciò che sai con l'AI</span><ArrowRight size={16} className="home-module-arrow"/></button>
@@ -1804,7 +1791,7 @@ export default function App() {
           </div>
           <div className="row between" style={{ marginTop: 18, marginBottom: 8 }}>
             <span className="kicker" style={{ margin: 0 }}>
-              Vocabolario · {filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter).length} risultati su {dedupeLexicon(state.lexicon).length} voci
+              Lessico personale · {filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter).length} risultati su {dedupeLexicon(state.lexicon).length} voci
             </span>
             {lexContextFilter !== 'all' && (
               <button type="button" className="inline-audio" onClick={() => setLexContextFilter('all')}>
@@ -1929,10 +1916,10 @@ export default function App() {
         <button type="button" className={`m-tab ${tab === 'home' ? 'active' : ''}`} onClick={() => setTab('home')}><Home size={18} /><span>Home</span></button>
         <button type="button" className={`m-tab ${tab === 'alphabet' ? 'active' : ''}`} onClick={() => setTab('alphabet')}><BookOpen size={18} /><span>Lettura</span></button>
         <button type="button" className={`m-tab ${tab === 'builder' ? 'active' : ''}`} onClick={() => setTab('builder')}><Layers size={18} /><span>Grammatica</span></button>
-        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={18} /><span>Parole</span></button>
+        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={18} /><span>Lessico</span></button>
         <button type="button" className={`m-tab ${tab === 'dialogues' ? 'active' : ''}`} onClick={() => setTab('dialogues')}><MessageCircle size={18} /><span>Dialoghi</span></button>
         <button type="button" className={`m-tab ${tab === 'practice' ? 'active' : ''}`} onClick={() => setTab('practice')}><Headphones size={18} /><span>Live AI</span></button>
-        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={18} /><span>Diario</span></button>
+        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={18} /><span>Progressi</span></button>
       </nav>
 
       {/* BOTTOM SHEET 1: CONTESTO, LIVELLO & LEGGIBILITÀ */}
