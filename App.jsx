@@ -40,7 +40,15 @@ const M_LABELS = ['Da ripassare', 'In corso', 'Acquisito'];
 const LEVELS = [
   { num: 1, name: 'Fondamenta', desc: 'SOV, presente/passato, negazione e frasi base' },
   { num: 2, name: 'Quotidiano', desc: 'Verbi composti, caffè, lavoro, telefonate e dāshtan' },
-  { num: 3, name: 'Colloquiale', desc: 'Slang tehraniano, ta\'ārof e conversazione fluida' }
+  { num: 3, name: "Colloquiale", desc: "Slang tehraniano, ta'ārof e conversazione fluida" }
+];
+
+const GUIDED_STEPS = [
+  { index: 0, tab: 'alphabet', title: 'Alfabeto e lettura', short: 'Leggi', cta: 'Comincia dall’alfabeto', description: 'Riconosci le lettere e ascolta come si trasformano nelle parole.' },
+  { index: 1, tab: 'lexicon', title: 'Parole di ogni giorno', short: 'Parole', cta: 'Continua con il vocabolario', description: 'Scopri espressioni vive di Teheran e aggiungile al tuo lessico.' },
+  { index: 2, tab: 'builder', title: 'Costruisci le frasi', short: 'Frasi', cta: 'Passa alla grammatica', description: 'Metti in ordine le parole e prova a costruire frasi semplici.' },
+  { index: 3, tab: 'dialogues', title: 'Ascolta una conversazione', short: 'Ascolto', cta: 'Ascolta i dialoghi', description: 'Riconosci le espressioni nel loro contesto e prova a rispondere.' },
+  { index: 4, tab: 'practice', title: 'Parla in persiano', short: 'Parla', cta: 'Inizia a parlare', description: 'Usa ciò che hai incontrato in una conversazione libera.' }
 ];
 
 // Pedagogical context notes explaining WHY Persian has multiple letters for the same sound (S, Z, T, H, Gh)
@@ -218,6 +226,7 @@ function loadState() {
         apiKey: p.apiKey || '',
         currentLevel: p.currentLevel || 1,
         dismissedUpgradeFor: p.dismissedUpgradeFor || 0,
+        guidedStep: Number.isInteger(p.guidedStep) ? Math.min(4, Math.max(0, p.guidedStep)) : 0,
         easyPersian: p.easyPersian !== false,
         preferLocalTts: p.preferLocalTts !== false,
         lexicon: dedupeLexicon([...(p.lexicon || []), ...INITIAL_LEXICON.filter((x) => !ids.has(x.id)), ...SUPPLEMENTAL_LEXICON]),
@@ -232,6 +241,7 @@ function loadState() {
     apiKey: '',
     currentLevel: 1,
     dismissedUpgradeFor: 0,
+    guidedStep: 0,
     easyPersian: true,
     preferLocalTts: true,
     lexicon: dedupeLexicon([...JSON.parse(JSON.stringify(INITIAL_LEXICON)), ...SUPPLEMENTAL_LEXICON]),
@@ -313,12 +323,35 @@ function DiagnosticBlock({ userRaw, targetTokens, explain, isOk }) {
 
 function CompassIconFallback() { return <span aria-hidden="true" className="home-compass">✳</span>; }
 
+function GuidedNextStep({ number, title, description, button, onClick }) {
+  return (
+    <div className="guided-next action-stage">
+      <MuqarnasStagePattern />
+      <div className="guided-next-copy">
+        <span className="kicker">PROSSIMO PASSO · 0{number}</span>
+        <h3>{title}</h3>
+        <p>{description}</p>
+        <button type="button" className="btn-plum guided-next-button" onClick={onClick}>{button} <ArrowRight size={15} /></button>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [state, setState] = useState(loadState);
   const [tab, setTab] = useState('home');
   const [dialogueIdx, setDialogueIdx] = useState(0);
   const [dialogueShowTranslation, setDialogueShowTranslation] = useState(true);
   const [globalCtx, setGlobalCtx] = useState('all');
+  const guidedStep = Math.min(4, Math.max(0, Number(state.guidedStep) || 0));
+  const guidedStepInfo = GUIDED_STEPS[guidedStep];
+  const openGuidedStep = (step = guidedStep) => {
+    const next = GUIDED_STEPS[Math.min(4, Math.max(0, step))];
+    setState((prev) => ({ ...prev, guidedStep: next.index }));
+    if (next.tab === 'alphabet') setDrillFeedback(null);
+    if (next.tab === 'dialogues') setDialogueIdx(0);
+    setTab(next.tab);
+  };
 
   // Native iOS Bottom Sheets & Modals
   const [ctxSheetOpen, setCtxSheetOpen] = useState(false);
@@ -1247,20 +1280,28 @@ export default function App() {
       {tab === 'home' && (
         <section className="view-enter learning-home">
           <div className="home-welcome">
-            <div className="kicker">TEHRAN SPOKEN LAB · IL TUO SPAZIO DI APPRENDIMENTO</div>
+            <div className="kicker">تهران · TEHRAN SPOKEN LAB</div>
             <h1>Salâm! <span aria-hidden="true">سلام</span></h1>
-            <p>Ogni giorno un piccolo passo. Ogni passo resta con te.</p>
+            <p>Il persiano di Teheran, da vivere una parola alla volta.</p>
           </div>
           <div className="home-next action-stage">
             <MuqarnasStagePattern />
             <div className="row between home-next-top"><span className="kicker">IL TUO PERCORSO</span><span className="home-level">PERCORSO GUIDATO</span></div>
-            <h2>Dieci minuti per il tuo persiano.</h2>
-            <p>Una sessione breve, costruita per alternare scoperta, richiamo e pratica.</p>
+            <h2>{guidedStep === 4 ? 'Ora è il momento di parlare.' : 'Dieci minuti per il tuo persiano.'}</h2>
+            <p>{guidedStep === 4 ? 'Hai attraversato le tappe guidate. Continua a esercitarti e torna quando vuoi per consolidare.' : 'Una tappa alla volta: ZABĀN ti accompagna dalla lettura alla conversazione.'}</p>
+            <div className="guided-progress" aria-label="Avanzamento del percorso guidato">
+              {GUIDED_STEPS.map((step, index) => (
+                <button key={step.index} type="button" className={index < guidedStep ? 'done' : index === guidedStep ? 'current' : ''} onClick={() => openGuidedStep(index)} aria-label={step.title} title={step.title}>
+                  <span>{index < guidedStep ? '✓' : '0' + (index + 1)}</span><small>{step.short}</small>
+                </button>
+              ))}
+            </div>
+            <div className="guided-current-label"><span className="kicker">LA TUA TAPPA</span><strong>{guidedStepInfo.title}</strong><span>{guidedStepInfo.description}</span></div>
             <div className="home-session-flow"><span><b>02′</b> Ripasso</span><i /><span><b>03′</b> Scoperta</span><i /><span><b>03′</b> Ascolto</span><i /><span><b>02′</b> Uso</span></div>
-            <button type="button" className="btn-plum home-start" onClick={() => { setTab('alphabet'); setDrillFeedback(null); }}>Comincia dall’alfabeto <ArrowRight size={16} /></button>
-            <div className="home-footnote">La struttura delle sessioni quotidiane sarà costruita sui tuoi progressi.</div>
+            <button type="button" className="btn-plum home-start" onClick={() => openGuidedStep()}>{guidedStepInfo.cta} <ArrowRight size={16} /></button>
+            <div className="home-footnote">Il percorso resta salvato su questo dispositivo: puoi interromperlo e riprenderlo quando vuoi.</div>
           </div>
-          <div className="home-section-heading"><div><span className="kicker">ESPLORA</span><h2>Le tue aree di apprendimento</h2></div><span className="home-count">06 MODULI</span></div>
+          <div className="home-section-heading"><div><span className="kicker">ESPLORA IN LIBERTÀ</span><h2>Le tue aree di apprendimento</h2></div><span className="home-count">06 MODULI</span></div>
           <div className="home-module-grid">
             <button type="button" className="home-module" onClick={() => setTab('alphabet')}><span className="home-module-icon"><BookOpen size={21}/></span><span className="home-module-title">Alfabeto</span><span className="home-module-desc">Leggere e scrivere in persiano</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module" onClick={() => setTab('lexicon')}><span className="home-module-icon"><List size={21}/></span><span className="home-module-title">Vocabolario</span><span className="home-module-desc">Parole ed espressioni di Teheran</span><ArrowRight size={16} className="home-module-arrow"/></button>
@@ -1500,6 +1541,7 @@ export default function App() {
               </div>
             );
           })}
+          <GuidedNextStep number={2} title="Dalle lettere alle parole" description="Ora che hai iniziato a riconoscere la scrittura, incontriamo le espressioni che userai davvero ogni giorno." button="Continua con le parole" onClick={() => openGuidedStep(1)} />
         </section>
       )}
 
@@ -1647,6 +1689,7 @@ export default function App() {
               )}
             </div>
           )}
+          <GuidedNextStep number={4} title="Le frasi prendono voce" description="Hai visto come si costruisce una frase. Adesso ascoltiamo il persiano dentro una situazione reale." button="Vai ai dialoghi" onClick={() => openGuidedStep(3)} />
         </section>
       )}
 
@@ -1803,6 +1846,7 @@ export default function App() {
                 </div>
               ))}
           </div>
+          <GuidedNextStep number={3} title="Dalle parole alle frasi" description="Hai raccolto nuove parole: il prossimo passo è vedere come si combinano per esprimere un pensiero." button="Continua con la grammatica" onClick={() => openGuidedStep(2)} />
         </section>
       )}
 
@@ -1834,6 +1878,7 @@ export default function App() {
               </div>
             </div>
             <div className="editorial-block"><strong>Un piccolo metodo</strong><p>Prima ascolta senza leggere. Poi segui il testo in persiano, verifica la traslitterazione e il significato. Infine ripeti ad alta voce cercando di imitare ritmo e intonazione.</p></div>
+            <GuidedNextStep number={5} title="Adesso tocca a te" description="Hai ascoltato il persiano in contesto. È il momento di usare le parole e le frasi in una conversazione." button="Apri Live Speaking" onClick={() => openGuidedStep(4)} />
           </section>
         );
       })()}

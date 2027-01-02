@@ -1008,3 +1008,61 @@ a { color: var(--lapis); text-decoration: underline; text-underline-offset: 3px;
 @media (max-width:380px) { .home-module { min-height:142px; padding:12px; } .home-module-desc { font-size:10px; } .home-next { padding:17px; } }
 
 .dialogue-model-note { display:block; margin-top:10px; color:var(--muted); font:10px var(--f-mono); }
+
+
+/* ZABĀN 2.6 · Guided learning journey and Persian visual identity */
+.learning-home .home-welcome { padding: 22px 2px 24px; }
+.learning-home .home-welcome .kicker { color: var(--plum); letter-spacing: .16em; }
+.learning-home .home-welcome h1 { color: #241820; }
+.learning-home .home-welcome p { color: #5E5555; }
+.learning-home .home-next {
+  background: linear-gradient(145deg, #552333 0%, #702D42 56%, #4A202F 100%);
+  border: 1px solid rgba(110,44,59,.28);
+  box-shadow: 0 16px 34px rgba(67,28,43,.16);
+}
+.learning-home .home-next .kicker { color: #E8B7C2; }
+.learning-home .home-next h2 { color: #FBF5F0; }
+.learning-home .home-next p,.learning-home .home-next .home-footnote { color: rgba(251,245,240,.76); }
+.learning-home .home-next .home-level { color: #F7E9E8; border-color: rgba(255,255,255,.32); }
+.learning-home .home-session-flow { color: rgba(251,245,240,.72); }
+.learning-home .home-session-flow b { color: #FFF9F5; }
+.learning-home .home-session-flow i { background: rgba(255,255,255,.52); }
+.guided-progress { position:relative; z-index:2; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin:22px 0 18px; }
+.guided-progress button { appearance:none; border:0; background:transparent; color:rgba(255,255,255,.52); display:flex; flex-direction:column; align-items:center; gap:6px; padding:0; cursor:pointer; font:600 10px var(--f-mono); }
+.guided-progress button span { display:grid; place-items:center; width:29px; height:29px; border:1px solid rgba(255,255,255,.32); border-radius:50%; font-size:10px; }
+.guided-progress button small { font:500 9px var(--f-ui); }
+.guided-progress button.done span { background:#E7C5A7; color:#4A202F; border-color:#E7C5A7; }
+.guided-progress button.current { color:#FFF; }
+.guided-progress button.current span { background:#C84E68; color:#FFF; border-color:#E99BAE; box-shadow:0 0 0 4px rgba(255,255,255,.09); }
+.guided-current-label { position:relative; z-index:2; display:flex; flex-direction:column; gap:4px; padding:13px 14px; border:1px solid rgba(255,255,255,.18); border-radius:11px; background:rgba(22,9,16,.20); }
+.guided-current-label .kicker { font-size:9px; }
+.guided-current-label strong { color:#FFF8F4; font:500 18px var(--f-serif); }
+.guided-current-label > span:last-child { color:rgba(255,248,244,.72); font-size:12px; line-height:1.45; }
+.learning-home .home-module { background-color:#F0EDE6; border-color:#DED6CC; }
+.learning-home .home-module:nth-child(2) { background-color:#F4EEE9; }
+.learning-home .home-module:nth-child(3) { background-color:#ECEDE8; }
+.learning-home .home-module:nth-child(4) { background-color:#F0E9E6; }
+.learning-home .home-module:nth-child(5) { background:linear-gradient(145deg,#552333,#702D42); color:#FFF8F4; border-color:#702D42; }
+.learning-home .home-module:nth-child(6) { background-color:#EAECEB; }
+.learning-home .home-module:not(.home-module-featured) { overflow:hidden; }
+.learning-home .home-module:not(.home-module-featured)::after {
+  content:""; position:absolute; width:76px; height:76px; right:-14px; top:-14px; opacity:.13; pointer-events:none;
+  background:repeating-linear-gradient(45deg,transparent 0 8px,var(--plum) 8px 9px,transparent 9px 16px),repeating-linear-gradient(-45deg,transparent 0 8px,var(--plum) 8px 9px,transparent 9px 16px);
+  mask-image:radial-gradient(circle at center,#000 0 45%,transparent 72%);
+}
+.learning-home .home-module-icon { background:rgba(110,44,59,.10); color:var(--plum); }
+.learning-home .home-module-featured .home-module-icon { background:rgba(255,255,255,.13); color:#F1C4CF; }
+.learning-home .home-module-featured .home-module-desc,.learning-home .home-module-featured .home-module-arrow { color:rgba(255,248,244,.76); }
+.learning-home .home-two-paths { background:#F0EDE6; border-color:#DED6CC; }
+.guided-next { margin:24px 0 8px; padding:20px; }
+.guided-next-copy { position:relative; z-index:2; max-width:540px; }
+.guided-next h3 { margin:12px 0 7px; color:#FFF8F4; font:500 clamp(21px,4.8vw,27px)/1.16 var(--f-serif); }
+.guided-next p { margin:0 0 16px; max-width:480px; color:rgba(255,248,244,.76); font-size:13px; line-height:1.5; }
+.guided-next .kicker { color:#E8B7C2; }
+.guided-next-button { display:inline-flex; align-items:center; gap:9px; padding:11px 15px; }
+@media (max-width:380px) {
+  .guided-progress { gap:2px; }
+  .guided-progress button small { font-size:8px; }
+  .guided-progress button span { width:26px; height:26px; }
+  .guided-next { padding:17px; }
+}
