@@ -324,17 +324,17 @@ export const QUIZ_BANK = [
 
 export const OFFLINE_DIALOGUES = {
   all: [
-    { fa: 'سلام! امروز چه کار کردی؟', trans: 'Salām! Emrūz che kār kardī?', phon: 'sa-làm · em-rùz ce kàr kar-dì?', it: 'Ciao! Cosa hai fatto oggi?', kw: ['raftam', 'didam', 'kardam', 'khordam', 'رفتم', 'دیدم'], model: 'Emrūz man markaz-e shahr raftam.' },
-    { fa: 'عالی! دوست‌دخترت رو دیدی؟', trans: 'Ālī! Dūst-dokhtaret-o dīdī?', phon: 'a-lì · dust-dokh-ta-rèt-o di-dì?', it: 'Ottimo! Hai visto la tua ragazza?', kw: ['didam', 'are', 'دیدم', 'آره'], model: 'Āre, man dūst-dokhtaram-o didam!' },
-    { fa: 'خیلی خوش گذشت؟ کی برگشتی خونه؟', trans: 'Kheylī khosh gozasht? Key bargashtī khūneh?', phon: 'khei-lì khòsh go-zàsht · kèi bar-gash-tì khu-nè?', it: 'È andata bene? Quando sei tornato a casa?', kw: ['bargashtam', 'khosh', 'برگشتم'], model: "Āre kheylī khosh gozasht! Ba'd az zohr khūneh bargashtam." }
+    { fa: 'سلام! امروز چه کار کردی؟', trans: 'Salām! Emrūz che kār kardī?', phon: 'sa-làm · em-rùz ce kàr kar-dì?', it: 'Ciao! Cosa hai fatto oggi?', kw: ['raftam', 'didam', 'kardam', 'khordam', 'رفتم', 'دیدم'], model: 'Emrūz man markaz-e shahr raftam.', modelFa: 'امروز من مرکز شهر رفتم.' },
+    { fa: 'عالی! دوست‌دخترت رو دیدی؟', trans: 'Ālī! Dūst-dokhtaret-o dīdī?', phon: 'a-lì · dust-dokh-ta-rèt-o di-dì?', it: 'Ottimo! Hai visto la tua ragazza?', kw: ['didam', 'are', 'دیدم', 'آره'], model: 'Āre, man dūst-dokhtaram-o didam!', modelFa: 'آره، من دوست‌دخترم رو دیدم!' },
+    { fa: 'خیلی خوش گذشت؟ کی برگشتی خونه؟', trans: 'Kheylī khosh gozasht? Key bargashtī khūneh?', phon: 'khei-lì khòsh go-zàsht · kèi bar-gash-tì khu-nè?', it: 'È andata bene? Quando sei tornato a casa?', kw: ['bargashtam', 'khosh', 'برگشتم'], model: "Āre kheylī khosh gozasht! Ba'd az zohr khūneh bargashtam.", modelFa: 'آره خیلی خوش گذشت! بعد از ظهر خونه برگشتم.' }
   ],
   cibo: [
-    { fa: 'سلام، خوش اومدی! چی می‌خوری؟', trans: 'Salām, khosh ūmadī! Chī mikhorī?', phon: 'sa-làm · khòsh u-ma-dì · cì mi-kho-rì?', it: 'Ciao, benvenuto! Cosa prendi?', kw: ['mikham', 'ghahveh', 'chay', 'میخوام', 'قهوه'], model: 'Ye ghahveh o ye livon āb mikhām.' },
-    { fa: 'حتماً! صبحانه خوردی یا گرسنه‌ته؟', trans: 'Hatman! Sobhāneh khordī yā gorosnate?', phon: 'hat-màn · sob-ha-nè khor-dì ya go-ros-na-tè?', it: 'Certo! Hai fatto colazione o hai fame?', kw: ['khordam', 'nakhordam', 'gorosname', 'خوردم', 'نخوردم'], model: 'Na, sobhāneh nakhordam, gorosname!' },
-    { fa: 'باشه، نون و پنیر و عسل میارم. قابل نداره!', trans: 'Bāshe, nūn o panīr o asal mīyāram. Ghābel nadāre!', phon: 'bà-sce · nùn o pa-nìr o a-sàl mi-ya-ràm · gha-bèl na-dà-re!', it: 'Ok, porto pane, formaggio e miele. Offro io!', kw: ['dastat', 'damet', 'mersi', 'دستت', 'دمت'], model: 'Dastat dard nakone, damet garm!' }
+    { fa: 'سلام، خوش اومدی! چی می‌خوری؟', trans: 'Salām, khosh ūmadī! Chī mikhorī?', phon: 'sa-làm · khòsh u-ma-dì · cì mi-kho-rì?', it: 'Ciao, benvenuto! Cosa prendi?', kw: ['mikham', 'ghahveh', 'chay', 'میخوام', 'قهوه'], model: 'Ye ghahveh o ye livon āb mikhām.', modelFa: 'یه قهوه و یه لیوان آب می‌خوام.' },
+    { fa: 'حتماً! صبحانه خوردی یا گرسنه‌ته؟', trans: 'Hatman! Sobhāneh khordī yā gorosnate?', phon: 'hat-màn · sob-ha-nè khor-dì ya go-ros-na-tè?', it: 'Certo! Hai fatto colazione o hai fame?', kw: ['khordam', 'nakhordam', 'gorosname', 'خوردم', 'نخوردم'], model: 'Na, sobhāneh nakhordam, gorosname!', modelFa: 'نه، صبحانه نخوردم، گرسنمه!' },
+    { fa: 'باشه، نون و پنیر و عسل میارم. قابل نداره!', trans: 'Bāshe, nūn o panīr o asal mīyāram. Ghābel nadāre!', phon: 'bà-sce · nùn o pa-nìr o a-sàl mi-ya-ràm · gha-bèl na-dà-re!', it: 'Ok, porto pane, formaggio e miele. Offro io!', kw: ['dastat', 'damet', 'mersi', 'دستت', 'دمت'], model: 'Dastat dard nakone, damet garm!', modelFa: 'دستت درد نکنه، دمت گرم!' }
   ],
   lavoro: [
-    { fa: 'الو سلام! کجایی؟ سر کاری؟', trans: 'Alo salām! Kojāyī? Sar-e kārī?', phon: 'a-lò sa-làm · ko-già-yi · sa-r-e kà-ri?', it: 'Pronto ciao! Dove sei? Al lavoro?', kw: ['kar', 'karam', 'daram', 'کار'], model: 'Āre, sar-e kāram, alān kār dāram.' },
-    { fa: 'خسته نباشی! بعداً بهم زنگ می‌زنی؟', trans: "Khaste nabāshī! Ba'dan behem zang mizanī?", phon: 'khas-tè na-bà-scì · ba-dàn be-hèm zàng mi-za-nì?', it: 'Buon lavoro! Mi chiami dopo?', kw: ['zang', 'hatman', 'bashe', 'زنگ', 'حتما'], model: "Hatman! Ba'dan behet zang mizanam." }
+    { fa: 'الو سلام! کجایی؟ سر کاری؟', trans: 'Alo salām! Kojāyī? Sar-e kārī?', phon: 'a-lò sa-làm · ko-già-yi · sa-r-e kà-ri?', it: 'Pronto ciao! Dove sei? Al lavoro?', kw: ['kar', 'karam', 'daram', 'کار'], model: 'Āre, sar-e kāram, alān kār dāram.', modelFa: 'آره، سر کارم، الان کار دارم.' },
+    { fa: 'خسته نباشی! بعداً بهم زنگ می‌زنی؟', trans: "Khaste nabāshī! Ba'dan behem zang mizanī?", phon: 'khas-tè na-bà-scì · ba-dàn be-hèm zàng mi-za-nì?', it: 'Buon lavoro! Mi chiami dopo?', kw: ['zang', 'hatman', 'bashe', 'زنگ', 'حتما'], model: "Hatman! Ba'dan behet zang mizanam.", modelFa: 'حتماً! بعداً بهت زنگ می‌زنم.' }
   ]
 };

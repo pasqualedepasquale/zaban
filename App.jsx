@@ -44,7 +44,7 @@ const LEVELS = [
 ];
 
 const GUIDED_STEPS = [
-  { index: 0, tab: 'alphabet', title: 'Alfabeto e lettura', short: 'Leggi', cta: 'Comincia dall’alfabeto', description: 'Riconosci le lettere e ascolta come si trasformano nelle parole.' },
+  { index: 0, tab: 'alphabet', title: 'Alfabeto e lettura', short: 'Lettura', cta: 'Comincia dall’alfabeto', description: 'Riconosci le lettere, osserva le forme e associa i suoni alle parole.' },
   { index: 1, tab: 'lexicon', title: 'Parole di ogni giorno', short: 'Parole', cta: 'Continua con il vocabolario', description: 'Scopri espressioni vive di Teheran e aggiungile al tuo lessico.' },
   { index: 2, tab: 'builder', title: 'Costruisci le frasi', short: 'Frasi', cta: 'Passa alla grammatica', description: 'Metti in ordine le parole e prova a costruire frasi semplici.' },
   { index: 3, tab: 'dialogues', title: 'Ascolta una conversazione', short: 'Ascolto', cta: 'Ascolta i dialoghi', description: 'Riconosci le espressioni nel loro contesto e prova a rispondere.' },
@@ -414,6 +414,9 @@ export default function App() {
   const [lexQuery, setLexQuery] = useState('');
   const [lexMasteryFilter, setLexMasteryFilter] = useState('all');
   const [lexContextFilter, setLexContextFilter] = useState('all');
+  const [lexInitialFilter, setLexInitialFilter] = useState('all');
+  const [builderContextFilter, setBuilderContextFilter] = useState('all');
+  const [dialogueReplyOpen, setDialogueReplyOpen] = useState(false);
   const [lexSort, setLexSort] = useState('spoken');
   const [highlightedLexId, setHighlightedLexId] = useState(null);
   const [propOffset, setPropOffset] = useState(0);
@@ -1051,9 +1054,9 @@ export default function App() {
 
   // SOV
   const availVerbs = useMemo(() => {
-    const list = globalCtx === 'all' ? VERBS : VERBS.filter((v) => v.ctx.includes(globalCtx));
+    const list = builderContextFilter === 'all' ? VERBS : VERBS.filter((v) => v.ctx.includes(builderContextFilter));
     return list.length ? list : VERBS;
-  }, [globalCtx]);
+  }, [builderContextFilter]);
 
   const activeVerb = availVerbs.find((v) => v.id === verbId) || availVerbs[0];
   const activeObj = activeVerb.objects.find((o) => o.id === objId) || activeVerb.objects[0];
@@ -1092,12 +1095,13 @@ export default function App() {
     const q = norm(lexQuery);
     const list = dedupeLexicon(state.lexicon).filter((x) => {
       if (lexContextFilter !== 'all' && x.ctx !== lexContextFilter) return false;
+      if (lexInitialFilter !== 'all' && norm(x.spoken || x.std || '').charAt(0) !== lexInitialFilter.toLowerCase()) return false;
       if (q && !norm(`${x.spoken} ${x.std} ${x.it} ${x.lit} ${x.fa}`).includes(q)) return false;
       return true;
     });
     const field = lexSort === 'fa' ? 'fa' : 'spoken';
     return list.sort((a, b) => String(a[field] || '').localeCompare(String(b[field] || ''), lexSort === 'fa' ? 'fa' : 'it', { sensitivity: 'base' }));
-  }, [state.lexicon, lexContextFilter, lexQuery, lexSort]);
+  }, [state.lexicon, lexContextFilter, lexInitialFilter, lexQuery, lexSort]);
 
   const proposals = useMemo(() => {
     const pool = state.lexicon.filter((x) => Number(x.mastery) < 2 && (!x.lvl || x.lvl <= state.currentLevel + 1) && (globalCtx === 'all' || x.ctx === globalCtx));
@@ -1179,7 +1183,7 @@ export default function App() {
         <div className="brand">
           <ZabanLogo size={34} dark={isLiveDark} />
           <div className="brand-text">
-            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.5</span></span>
+            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.7</span></span>
           </div>
         </div>
 
@@ -1310,11 +1314,7 @@ export default function App() {
             <button type="button" className="home-module home-module-featured" onClick={() => setTab('practice')}><span className="home-module-icon"><Mic size={21}/></span><span className="home-module-title">Live Speaking</span><span className="home-module-desc">Mettere in pratica ciò che sai con l'AI</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module" onClick={() => { setLexMasteryFilter('0'); setTab('lexicon'); }}><span className="home-module-icon"><Brain size={21}/></span><span className="home-module-title">Ripasso</span><span className="home-module-desc">Ritrovare e consolidare le parole</span><ArrowRight size={16} className="home-module-arrow"/></button>
           </div>
-          <div className="home-two-paths">
-            <div><span className="kicker">DUE MODI DI IMPARARE</span><h2>Un percorso, il tuo ritmo.</h2></div>
-            <div className="home-path-row"><GraduationCap size={20}/><div><strong>Percorso guidato</strong><span>Obiettivi, progressione e sessioni che si costruiscono nel tempo.</span></div></div>
-            <div className="home-path-row"><CompassIconFallback/><div><strong>Studio libero</strong><span>Esplora, cerca e aggiungi ciò che incontri nella vita quotidiana.</span></div></div>
-          </div>
+          <p className="home-learning-note">Il percorso guidato ti propone il prossimo passo. Puoi interromperlo in qualsiasi momento, esplorare le altre sezioni o aggiungere una parola al tuo vocabolario: tutto confluisce nel tuo lessico personale.</p>>
         </section>
       )}
 
@@ -1374,7 +1374,7 @@ export default function App() {
               <button type="button" className="btn-plum" onClick={() => handleAudio(activeDrill.fa)}><Volume2 size={15} /> Ascolta</button>
               <button type="button" className="btn-ghost" disabled={drillIdx <= 0} onClick={() => { setDrillIdx((i) => Math.max(0, i - 1)); setDrillFeedback(null); setShowParts(false); }}>← Precedente</button>
               <span className="mono-muted" style={{ alignSelf: 'center' }}>{drillIdx + 1} / {drillDeck.length}</span>
-              <button type="button" className="btn-ink" onClick={() => { setDrillIdx((i) => (i + 1) % drillDeck.length); setDrillFeedback(null); setShowParts(false); }}>Prossima <ChevronRight size={15} /></button>
+              <button type="button" className="btn-ink" onClick={() => { if (drillIdx >= drillDeck.length - 1 && guidedStep === 0) { openGuidedStep(1); } else { setDrillIdx((i) => (i + 1) % drillDeck.length); setDrillFeedback(null); setShowParts(false); } }}>Prossima <ChevronRight size={15} /></button>
             </div>
 
             {drillFeedback && (
@@ -1547,7 +1547,7 @@ export default function App() {
 
       {/* ===================== 03 · COSTRUTTORE SOV, SFIDA & ERRORI ===================== */}
       {tab === 'builder' && (
-        <section className="view-enter">
+        <section className="view-enter grammar-view">
           <div className="sub-nav" style={{ marginBottom: 14 }}>
             <button type="button" className={`sub-link ${sovView === 'builder' ? 'active' : ''}`} onClick={() => setSovView('builder')}>Costruttore</button>
             <button type="button" className={`sub-link ${sovView === 'quiz' ? 'active' : ''}`} onClick={() => setSovView('quiz')}>Sfida SOV</button>
@@ -1558,6 +1558,10 @@ export default function App() {
 
           {sovView === 'builder' && (
             <>
+              <div className="sov-live-preview">
+                <div><span className="kicker">LA TUA FRASE</span><div className="sov-live-fa" dir="rtl">{sovData.fullFa}</div><div className="sov-live-trans">{sovData.fullTrans} · {sovData.itClean}</div></div>
+                <button type="button" className="btn-plum sm" onClick={() => handleAudio(sovData.fullFa)}><Volume2 size={14}/> Ascolta</button>
+              </div>
               <div className="drill-band action-stage" style={{ alignItems: 'flex-start', textAlign: 'left' }}>
                 <MuqarnasStagePattern />
                 <div className="row between" style={{ width: '100%', marginBottom: 12 }}>
@@ -1609,15 +1613,10 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="ctrl-columns" style={{ gridTemplateColumns: '1.2fr 1fr' }}>
-                <div className="ctrl-group">
-                  <div className="kicker">Verbo ({availVerbs.length})</div>
-                  <div className="row">{availVerbs.map((v) => <button key={v.id} type="button" className={`opt-link ${activeVerb.id === v.id ? 'active' : ''}`} onClick={() => { setVerbId(v.id); setObjId(v.objects[0].id); }}>{v.inf} · {v.meaning}</button>)}</div>
-                </div>
-                <div className="ctrl-group">
-                  <div className="kicker">Oggetto / Situazione</div>
-                  <div className="row">{activeVerb.objects.map((o) => <button key={o.id} type="button" className={`opt-link ${activeObj.id === o.id ? 'active' : ''}`} onClick={() => setObjId(o.id)}>{o.spoken} ({o.it})</button>)}</div>
-                </div>
+              <div className="ctrl-columns grammar-select-grid">
+                <label className="ctrl-group"><span className="kicker">Contesto della frase</span><select className="quick-select" value={builderContextFilter} onChange={(e) => { setBuilderContextFilter(e.target.value); const next = e.target.value === 'all' ? VERBS : VERBS.filter((v) => v.ctx.includes(e.target.value)); if (next.length) { setVerbId(next[0].id); setObjId(next[0].objects[0].id); } }}><option value="all">Tutti i contesti</option>{CONTEXTS.filter((c) => c.id !== 'all').map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+                <label className="ctrl-group"><span className="kicker">Verbo ({availVerbs.length})</span><select className="quick-select" value={activeVerb.id} onChange={(e) => { const next = availVerbs.find((v) => v.id === e.target.value); if (next) { setVerbId(next.id); setObjId(next.objects[0].id); } }}>{availVerbs.map((v) => <option key={v.id} value={v.id}>{v.inf} · {v.meaning}</option>)}</select></label>
+                <label className="ctrl-group"><span className="kicker">Parola / complemento</span><select className="quick-select" value={activeObj.id} onChange={(e) => setObjId(e.target.value)}>{activeVerb.objects.map((o) => <option key={o.id} value={o.id}>{o.spoken} · {o.it}</option>)}</select></label>
               </div>
             </>
           )}
@@ -1799,6 +1798,10 @@ export default function App() {
           </div>
 
           {/* ARCHIVIO COMPLETO + RICERCA INTERNA NEL LESSICO */}
+          <div className="row between lexicon-fast-next" style={{ marginTop: 4, marginBottom: 12 }}>
+            <span className="mono-muted">Il tuo lessico raccoglie parole del percorso e aggiunte personali.</span>
+            <button type="button" className="btn-plum sm" onClick={() => openGuidedStep(2)}>Continua <ArrowRight size={14}/></button>
+          </div>
           <div className="row between" style={{ marginTop: 18, marginBottom: 8 }}>
             <span className="kicker" style={{ margin: 0 }}>
               Vocabolario · {filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter).length} risultati su {dedupeLexicon(state.lexicon).length} voci
@@ -1812,12 +1815,12 @@ export default function App() {
 
           <input type="text" className="line-input" style={{ width: '100%', margin: '2px 0 10px' }} value={lexQuery} onChange={(e) => setLexQuery(e.target.value)} placeholder="Cerca una parola in italiano, فارسی o traslitterazione…" />
 
-          <div className="lex-category-nav" aria-label="Categorie del vocabolario">
-            <button type="button" className={lexContextFilter === 'all' ? 'lex-category active' : 'lex-category'} onClick={() => setLexContextFilter('all')}>Tutte <span>{state.lexicon.length}</span></button>
-            {lexContextOptions.map((ctx) => <button key={ctx} type="button" className={lexContextFilter === ctx ? 'lex-category active' : 'lex-category'} onClick={() => setLexContextFilter(ctx)}>{CONTEXTS.find((c) => c.id === ctx)?.label || ctx}</button>)}
+          <div className="lexicon-filter-grid">
+            <label><span className="kicker">Categoria</span><select className="quick-select" value={lexContextFilter} onChange={(e) => setLexContextFilter(e.target.value)}><option value="all">Tutte le categorie</option>{lexContextOptions.map((ctx) => <option key={ctx} value={ctx}>{CONTEXTS.find((c) => c.id === ctx)?.label || ctx}</option>)}</select></label>
+            <label><span className="kicker">Iniziale</span><select className="quick-select" value={lexInitialFilter} onChange={(e) => setLexInitialFilter(e.target.value)}><option value="all">Tutte le lettere</option>{Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ').map((letter) => <option key={letter} value={letter.toLowerCase()}>{letter}</option>)}</select></label>
           </div>
           <div className="row between" style={{ gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-            <span className="mono-muted">Sfoglia per categoria o stato di apprendimento</span>
+            <span className="mono-muted">{filteredLex.length} parole · filtra senza scorrere tutto l’elenco</span>
             <button type="button" className="btn-ghost sm" onClick={() => setLexSort((v) => v === 'spoken' ? 'fa' : 'spoken')}>Ordine: {lexSort === 'spoken' ? 'A–Z' : 'الفبا'}</button>
           </div>
 
@@ -1871,10 +1874,14 @@ export default function App() {
                 <button type="button" className="btn-plum" onClick={() => handleAudio(item.fa)}><Volume2 size={15}/> Ascolta</button>
                 <button type="button" className="btn-ghost" onClick={() => setDialogueShowTranslation(v => !v)}>{dialogueShowTranslation ? 'Nascondi italiano' : 'Mostra italiano'}</button>
               </div>
-              <div className="dialogue-model"><span className="kicker">PROVA A RISPONDERE</span><p>{item.model}</p><span className="dialogue-model-note">Esempio di risposta · traslitterazione</span></div>
+              <div className="dialogue-model dialogue-reply-stage">
+                <span className="kicker">ORA TOCCA A TE</span>
+                <p>Prima ascolta la battuta. Quando vuoi, apri la risposta d’esempio e ascoltala.</p>
+                {!dialogueReplyOpen ? <button type="button" className="btn-plum sm" onClick={() => { setDialogueReplyOpen(true); if (item.modelFa) handleAudio(item.modelFa); }}>Ascolta la risposta <Volume2 size={14}/></button> : <><div className="dialogue-reply-fa" dir="rtl">{item.modelFa || item.model}</div><div className="dialogue-reply-trans">{item.model}</div><button type="button" className="btn-ghost sm" onClick={() => item.modelFa && handleAudio(item.modelFa)}><Volume2 size={14}/> Ripeti risposta</button></>}
+              </div>
               <div className="row between dialogue-pagination">
-                <button type="button" className="btn-ghost" disabled={dialogueIdx === 0} onClick={() => setDialogueIdx(i => Math.max(0, i - 1))}>← Precedente</button>
-                <button type="button" className="btn-ink" onClick={() => setDialogueIdx(i => (i + 1) % deck.length)}>Prossimo dialogo <ChevronRight size={15}/></button>
+                <button type="button" className="btn-ghost" disabled={dialogueIdx === 0} onClick={() => { setDialogueIdx(i => Math.max(0, i - 1)); setDialogueReplyOpen(false); }}>← Precedente</button>
+                <button type="button" className="btn-ink" onClick={() => { setDialogueIdx(i => (i + 1) % deck.length); setDialogueReplyOpen(false); }}>Prossimo dialogo <ChevronRight size={15}/></button>
               </div>
             </div>
             <div className="editorial-block"><strong>Un piccolo metodo</strong><p>Prima ascolta senza leggere. Poi segui il testo in persiano, verifica la traslitterazione e il significato. Infine ripeti ad alta voce cercando di imitare ritmo e intonazione.</p></div>
@@ -1919,11 +1926,13 @@ export default function App() {
 
       {/* MOBILE BOTTOM BAR */}
       <nav className="mobile-nav" aria-label="Navigazione principale">
-        <button type="button" className={`m-tab ${tab === 'home' ? 'active' : ''}`} onClick={() => setTab('home')}><Home size={19} /><span>Home</span></button>
-        <button type="button" className={`m-tab ${tab === 'alphabet' ? 'active' : ''}`} onClick={() => setTab('alphabet')}><BookOpen size={19} /><span>Alfabeto</span></button>
-        <button type="button" className={`m-tab ${tab === 'builder' ? 'active' : ''}`} onClick={() => setTab('builder')}><Layers size={19} /><span>Grammatica</span></button>
-        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={19} /><span>Vocabolario</span></button>
-        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={19} /><span>Diario</span></button>
+        <button type="button" className={`m-tab ${tab === 'home' ? 'active' : ''}`} onClick={() => setTab('home')}><Home size={18} /><span>Home</span></button>
+        <button type="button" className={`m-tab ${tab === 'alphabet' ? 'active' : ''}`} onClick={() => setTab('alphabet')}><BookOpen size={18} /><span>Lettura</span></button>
+        <button type="button" className={`m-tab ${tab === 'builder' ? 'active' : ''}`} onClick={() => setTab('builder')}><Layers size={18} /><span>Grammatica</span></button>
+        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={18} /><span>Parole</span></button>
+        <button type="button" className={`m-tab ${tab === 'dialogues' ? 'active' : ''}`} onClick={() => setTab('dialogues')}><MessageCircle size={18} /><span>Dialoghi</span></button>
+        <button type="button" className={`m-tab ${tab === 'practice' ? 'active' : ''}`} onClick={() => setTab('practice')}><Headphones size={18} /><span>Live AI</span></button>
+        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={18} /><span>Diario</span></button>
       </nav>
 
       {/* BOTTOM SHEET 1: CONTESTO, LIVELLO & LEGGIBILITÀ */}
