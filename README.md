@@ -6,6 +6,16 @@
 
 ---
 
+## Aggiornamento v2.8 · Esperienza di apprendimento
+
+- **Lettura e Scrittura separate**: la prima è dedicata al riconoscimento delle parole; la seconda raccoglie famiglie, forme contestuali delle lettere e una lettera del giorno.
+- **Lessico personale**: raccoglie parole, espressioni e frasi; indice alfabetico laterale per raggiungere rapidamente i gruppi.
+- **Dialoghi attivi**: ascolto consecutivo delle due battute, traduzione italiana, risposta rivelata su richiesta, registrazione e feedback AI sulla pronuncia.
+- **Progressi**: dashboard dedicata, con impostazioni tecniche raccolte in un livello separato.
+- **Backup per AI**: esportazione e ripristino di un JSON portabile con stato didattico e riepilogo per assistenti esterni; la chiave API è esclusa.
+
+---
+
 ## Visione del progetto
 
 La maggior parte delle risorse per imparare il persiano si concentra sulla lingua formale/letteraria (*ketābī*). **ZABĀN** (*زبان*, “lingua”) è costruito fin dall’inizio intorno al **persiano colloquiale parlato quotidianamente a Teheran** (*گفتاری تهرانی* — es. `خونه` *khūneh*, `نون` *nūn*, `می‌رم` *mīram*, `می‌خوام` *mikhām*, `باشه` *bāshe*), combinando:
@@ -17,7 +27,7 @@ La maggior parte delle risorse per imparare il persiano si concentra sulla lingu
 
 ---
 
-## Funzionalità principali (`v2.4`)
+## Funzionalità principali (`v2.8`)
 
 ### 1 · Live AI Voice Stage (Modalità Notte)
 - **Portale di apertura *Iwan*** con transizione animata sul monogramma ad arco ogivale e *muqarnas*.
