@@ -1183,7 +1183,7 @@ export default function App() {
         <div className="brand">
           <ZabanLogo size={34} dark={isLiveDark} />
           <div className="brand-text">
-            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.5</span></span>
+            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.7</span></span>
           </div>
         </div>
 
