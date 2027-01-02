@@ -1006,3 +1006,5 @@ a { color: var(--lapis); text-decoration: underline; text-underline-offset: 3px;
 .dialogue-pagination { margin-top:18px; padding-top:14px; border-top:1px solid var(--rule); }
 @media (min-width:760px) { .home-module-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .home-module { min-height:165px; padding:19px; } }
 @media (max-width:380px) { .home-module { min-height:142px; padding:12px; } .home-module-desc { font-size:10px; } .home-next { padding:17px; } }
+
+.dialogue-model-note { display:block; margin-top:10px; color:var(--muted); font:10px var(--f-mono); }
