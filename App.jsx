@@ -420,12 +420,10 @@ export default function App() {
   const [lexQuery, setLexQuery] = useState('');
   const [lexMasteryFilter, setLexMasteryFilter] = useState('all');
   const [lexContextFilter, setLexContextFilter] = useState('all');
-  const [lexInitialFilter, setLexInitialFilter] = useState('all');
   const [builderContextFilter, setBuilderContextFilter] = useState('all');
   const [dialogueReplyOpen, setDialogueReplyOpen] = useState(false);
   const [dialogueFeedback, setDialogueFeedback] = useState(null);
   const [dialogueSending, setDialogueSending] = useState(false);
-  const [settingsAdvancedOpen, setSettingsAdvancedOpen] = useState(false);
   const [lexSort, setLexSort] = useState('spoken');
   const [highlightedLexId, setHighlightedLexId] = useState(null);
   const [propOffset, setPropOffset] = useState(0);
@@ -773,7 +771,8 @@ export default function App() {
       const { base64, mimeType } = await stopMicRecording();
       if (!base64) { setErrorBanner('Non ho ricevuto audio. Riprova parlando vicino al microfono.'); return; }
       const sys = 'Sei un insegnante madrelingua di persiano colloquiale di Teheran. Lo studente italiano sta imitando una frase modello del dialogo. Valuta con gentilezza la comprensibilità, pronuncia e intonazione. Trascrivi ciò che hai sentito in user_trans; in corr indica una correzione concreta o lascia vuoto se va bene. Restituisci JSON con user_trans, fa, trans, phon, it, corr.';
-      const target = OFFLINE_DIALOGUES[globalCtx]?.[dialogueIdx] || OFFLINE_DIALOGUES.all[dialogueIdx % OFFLINE_DIALOGUES.all.length];
+      const activeDialogueDeck = OFFLINE_DIALOGUES[globalCtx] || OFFLINE_DIALOGUES.all;
+      const target = activeDialogueDeck[dialogueIdx % activeDialogueDeck.length];
       const parsed = await audioTurnWithGemini(base64, mimeType, sys, 'Domanda: ' + target.fa + '\nRisposta attesa: ' + (target.modelFa || target.model), state.apiKey);
       setDialogueFeedback(parsed);
       logEvent('Dialoghi · Pronuncia', parsed.user_trans || '', parsed.corr || parsed.it || '', !parsed.corr);
@@ -1171,8 +1170,19 @@ export default function App() {
 
   const buildAIPrompt = () => {
     const mastered = state.lexicon.filter((x) => x.mastery === 2).map((x) => x.spoken).slice(0, 12);
-    const review = state.lexicon.filter((x) => x.mastery === 0).map((x) => `${x.spoken} (${x.it})`).slice(0, 8);
-    return `Handover ZABĀN (Persiano Contemporaneo Teherani · LVL 0${activeLevelObj.num} ${activeLevelObj.name} · Contesto: ${activeCtxObj.label}):\n- Acquisiti: ${mastered.join(', ') || 'base'}.\n- Da ripassare: ${review.join(', ')}.\n- Errori aperti: ${state.errors.length ? state.errors.slice(0, 5).map((e) => `${e.italian} -> ${e.expected}`).join('; ') : 'nessuno'}.\nAvvia un dialogo naturale di 5 turni in Farsi parlato con pronuncia sillabata e correzione SOV.`;
+    const review = state.lexicon.filter((x) => x.mastery === 0).map((x) => x.spoken + ' (' + x.it + ')').slice(0, 8);
+    const errors = state.errors.slice(0, 8).map((e) => e.italian + ' -> ' + e.expected);
+    return [
+      'ZABĀN · STATO DI APPRENDIMENTO',
+      'Studente italofono · persiano colloquiale contemporaneo di Teheran.',
+      'Livello: 0' + activeLevelObj.num + ' ' + activeLevelObj.name + ' · Contesto: ' + activeCtxObj.label + '.',
+      'Lessico personale: ' + state.lexicon.length + ' elementi · Sessioni: ' + state.history.length + ' · Lettere esplorate: ' + state.lettersStudied.length + '/32.',
+      'Acquisiti: ' + (mastered.join(', ') || 'base') + '.',
+      'Da ripassare: ' + (review.join(', ') || 'base') + '.',
+      'Errori aperti: ' + (errors.join('; ') || 'nessuno') + '.',
+      'Se è allegato zaban-conoscenza-ai.json, leggi learnerState per il dettaglio completo e usa ai_handover come riepilogo.',
+      'Non inventare competenze non dimostrate. Continua con esercizi brevi, ascolto, produzione orale e correzioni gentili.'
+    ].join('\\n');
   };
 
   const exportJSON = () => {
