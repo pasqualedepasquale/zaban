@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   MessageCircle, BookOpen, Layers, List, SlidersHorizontal, Volume2, Mic, MicOff,
   Settings, RotateCcw, Send, Check, X, Sparkles, ChevronRight, ExternalLink,
-  Copy, Download, Upload, Eye, EyeOff, ArrowRight, Plus, Clock, Search
+  Copy, Download, Upload, Eye, EyeOff, ArrowRight, Plus, Clock, Search, Home, Headphones, Brain, GraduationCap
 } from 'lucide-react';
 import {
   CONTEXTS, ALPHABET_FAMILIES, READING_DRILLS, SUBJECTS, TIME_MARKERS,
@@ -311,9 +311,13 @@ function DiagnosticBlock({ userRaw, targetTokens, explain, isOk }) {
   );
 }
 
+function CompassIconFallback() { return <span aria-hidden="true" className="home-compass">✳</span>; }
+
 export default function App() {
   const [state, setState] = useState(loadState);
-  const [tab, setTab] = useState('practice');
+  const [tab, setTab] = useState('home');
+  const [dialogueIdx, setDialogueIdx] = useState(0);
+  const [dialogueShowTranslation, setDialogueShowTranslation] = useState(true);
   const [globalCtx, setGlobalCtx] = useState('all');
 
   // Native iOS Bottom Sheets & Modals
@@ -1142,7 +1146,7 @@ export default function App() {
         <div className="brand">
           <ZabanLogo size={34} dark={isLiveDark} />
           <div className="brand-text">
-            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.4</span></span>
+            <span className="brand-name">ZABĀN <span className="fa-mark">زبان</span> <span className="mono-muted" style={{ fontSize: 9 }}>v2.5</span></span>
           </div>
         </div>
 
@@ -1184,10 +1188,12 @@ export default function App() {
       {/* DESKTOP NAV (Hidden on iPhone where Bottom Tab Bar takes over) */}
       <nav className="desktop-nav">
         {[
-          ['practice', 'Live AI'],
-          ['alphabet', 'Lettura & Alfabeto'],
-          ['builder', 'SOV & Sfida'],
+          ['home', 'Home'],
+          ['alphabet', 'Alfabeto'],
+          ['builder', 'Grammatica'],
           ['lexicon', 'Vocabolario'],
+          ['dialogues', 'Dialoghi'],
+          ['practice', 'Live Speaking'],
           ['diary', 'Diario']
         ].map(([id, lbl]) => (
           <button key={id} type="button" className={`nav-link ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
@@ -1234,6 +1240,41 @@ export default function App() {
             <button type="button" className="btn-ghost sm" onClick={() => setAudioFallback(null)}><X size={14} /></button>
           </div>
         </div>
+      )}
+
+
+      {/* LEARNING HOME */}
+      {tab === 'home' && (
+        <section className="view-enter learning-home">
+          <div className="home-welcome">
+            <div className="kicker">TEHRAN SPOKEN LAB · IL TUO SPAZIO DI APPRENDIMENTO</div>
+            <h1>Salâm! <span aria-hidden="true">سلام</span></h1>
+            <p>Ogni giorno un piccolo passo. Ogni passo resta con te.</p>
+          </div>
+          <div className="home-next action-stage">
+            <MuqarnasStagePattern />
+            <div className="row between home-next-top"><span className="kicker">IL TUO PERCORSO</span><span className="home-level">PERCORSO GUIDATO</span></div>
+            <h2>Dieci minuti per il tuo persiano.</h2>
+            <p>Una sessione breve, costruita per alternare scoperta, richiamo e pratica.</p>
+            <div className="home-session-flow"><span><b>02′</b> Ripasso</span><i /><span><b>03′</b> Scoperta</span><i /><span><b>03′</b> Ascolto</span><i /><span><b>02′</b> Uso</span></div>
+            <button type="button" className="btn-plum home-start" onClick={() => { setTab('alphabet'); setDrillFeedback(null); }}>Comincia dall’alfabeto <ArrowRight size={16} /></button>
+            <div className="home-footnote">La struttura delle sessioni quotidiane sarà costruita sui tuoi progressi.</div>
+          </div>
+          <div className="home-section-heading"><div><span className="kicker">ESPLORA</span><h2>Le tue aree di apprendimento</h2></div><span className="home-count">06 MODULI</span></div>
+          <div className="home-module-grid">
+            <button type="button" className="home-module" onClick={() => setTab('alphabet')}><span className="home-module-icon"><BookOpen size={21}/></span><span className="home-module-title">Alfabeto</span><span className="home-module-desc">Leggere e scrivere in persiano</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => setTab('lexicon')}><span className="home-module-icon"><List size={21}/></span><span className="home-module-title">Vocabolario</span><span className="home-module-desc">Parole ed espressioni di Teheran</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => setTab('builder')}><span className="home-module-icon"><Layers size={21}/></span><span className="home-module-title">Grammatica</span><span className="home-module-desc">Costruire frasi e comprenderne la struttura</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => { setDialogueIdx(0); setTab('dialogues'); }}><span className="home-module-icon"><Headphones size={21}/></span><span className="home-module-title">Dialoghi</span><span className="home-module-desc">Ascoltare, leggere e imitare</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module home-module-featured" onClick={() => setTab('practice')}><span className="home-module-icon"><Mic size={21}/></span><span className="home-module-title">Live Speaking</span><span className="home-module-desc">Mettere in pratica ciò che sai con l'AI</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => { setLexMasteryFilter('0'); setTab('lexicon'); }}><span className="home-module-icon"><Brain size={21}/></span><span className="home-module-title">Ripasso</span><span className="home-module-desc">Ritrovare e consolidare le parole</span><ArrowRight size={16} className="home-module-arrow"/></button>
+          </div>
+          <div className="home-two-paths">
+            <div><span className="kicker">DUE MODI DI IMPARARE</span><h2>Un percorso, il tuo ritmo.</h2></div>
+            <div className="home-path-row"><GraduationCap size={20}/><div><strong>Percorso guidato</strong><span>Obiettivi, progressione e sessioni che si costruiscono nel tempo.</span></div></div>
+            <div className="home-path-row"><CompassIconFallback/><div><strong>Studio libero</strong><span>Esplora, cerca e aggiungi ciò che incontri nella vita quotidiana.</span></div></div>
+          </div>
+        </section>
       )}
 
       {/* ===================== 01 · IMMERSIVE ZERO-SCROLL DARK LIVE AI STAGE ===================== */}
@@ -1765,6 +1806,38 @@ export default function App() {
         </section>
       )}
 
+
+      {/* DIALOGHI */}
+      {tab === 'dialogues' && (() => {
+        const deck = OFFLINE_DIALOGUES[globalCtx] || OFFLINE_DIALOGUES.all;
+        const item = deck[dialogueIdx % deck.length];
+        return (
+          <section className="view-enter dialogue-view">
+            <div className="kicker">DIALOGHI DI TEHERAN · ASCOLTO GUIDATO</div>
+            <h1>Ascolta. Comprendi. Rispondi.</h1>
+            <p className="dialogue-intro">Piccole situazioni quotidiane per familiarizzare con il persiano parlato prima di una conversazione libera.</p>
+            <div className="dialogue-card action-stage">
+              <MuqarnasStagePattern />
+              <div className="row between"><span className="kicker">EPISODIO · {String(dialogueIdx + 1).padStart(2, '0')} / {deck.length}</span><span className="home-level">Teheran · parlato</span></div>
+              <div className="dialogue-fa" dir="rtl">{item.fa}</div>
+              <div className="dialogue-trans">{item.trans}</div>
+              {item.phon && <div className="dialogue-phon">{item.phon}</div>}
+              {dialogueShowTranslation && <div className="dialogue-it">{item.it}</div>}
+              <div className="row dialogue-actions">
+                <button type="button" className="btn-plum" onClick={() => handleAudio(item.fa)}><Volume2 size={15}/> Ascolta</button>
+                <button type="button" className="btn-ghost" onClick={() => setDialogueShowTranslation(v => !v)}>{dialogueShowTranslation ? 'Nascondi italiano' : 'Mostra italiano'}</button>
+              </div>
+              <div className="dialogue-model"><span className="kicker">PROVA A RISPONDERE</span><p>{item.model}</p><span className="dialogue-model-note">Esempio di risposta · traslitterazione</span></div>
+              <div className="row between dialogue-pagination">
+                <button type="button" className="btn-ghost" disabled={dialogueIdx === 0} onClick={() => setDialogueIdx(i => Math.max(0, i - 1))}>← Precedente</button>
+                <button type="button" className="btn-ink" onClick={() => setDialogueIdx(i => (i + 1) % deck.length)}>Prossimo dialogo <ChevronRight size={15}/></button>
+              </div>
+            </div>
+            <div className="editorial-block"><strong>Un piccolo metodo</strong><p>Prima ascolta senza leggere. Poi segui il testo in persiano, verifica la traslitterazione e il significato. Infine ripeti ad alta voce cercando di imitare ritmo e intonazione.</p></div>
+          </section>
+        );
+      })()}
+
       {/* ===================== 05 · DIARIO ===================== */}
       {tab === 'diary' && (
         <section className="view-enter">
@@ -1800,12 +1873,12 @@ export default function App() {
       )}
 
       {/* MOBILE BOTTOM BAR */}
-      <nav className="mobile-nav" aria-label="Navigazione iPhone">
-        <button type="button" className={`m-tab ${tab === 'practice' ? 'active' : ''}`} onClick={() => setTab('practice')}><MessageCircle size={20} /><span>Live AI</span></button>
-        <button type="button" className={`m-tab ${tab === 'alphabet' ? 'active' : ''}`} onClick={() => setTab('alphabet')}><BookOpen size={20} /><span>Alfabeto</span></button>
-        <button type="button" className={`m-tab ${tab === 'builder' ? 'active' : ''}`} onClick={() => setTab('builder')}><Layers size={20} /><span>SOV</span></button>
-        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={20} /><span>Lessico</span></button>
-        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={20} /><span>Diario</span></button>
+      <nav className="mobile-nav" aria-label="Navigazione principale">
+        <button type="button" className={`m-tab ${tab === 'home' ? 'active' : ''}`} onClick={() => setTab('home')}><Home size={19} /><span>Home</span></button>
+        <button type="button" className={`m-tab ${tab === 'alphabet' ? 'active' : ''}`} onClick={() => setTab('alphabet')}><BookOpen size={19} /><span>Alfabeto</span></button>
+        <button type="button" className={`m-tab ${tab === 'builder' ? 'active' : ''}`} onClick={() => setTab('builder')}><Layers size={19} /><span>Grammatica</span></button>
+        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={19} /><span>Vocabolario</span></button>
+        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={19} /><span>Diario</span></button>
       </nav>
 
       {/* BOTTOM SHEET 1: CONTESTO, LIVELLO & LEGGIBILITÀ */}
