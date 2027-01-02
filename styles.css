@@ -1094,3 +1094,75 @@ a { color: var(--lapis); text-decoration: underline; text-underline-offset: 3px;
 .dialogue-reply-trans { margin-bottom:12px; color:#E9C9A8; font:14px/1.5 var(--f-ui); }
 .dialogue-card .dialogue-model-note { color:rgba(244,241,234,.65); }
 @media (max-width:390px) { .m-tab { font-size:8px; } .m-tab svg { width:16px; height:16px; } .sov-live-preview { top:4px; padding:9px 10px; } .sov-live-fa { font-size:21px; } .sov-live-trans { max-width:205px; } .lexicon-filter-grid { grid-template-columns:1fr; } }
+
+
+/* ZABĀN 2.8 · focused learning surfaces */
+.reading-footer,.reading-progress-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;margin:12px 0;border:1px solid var(--rule);border-radius:12px;background:var(--surface,rgba(255,255,255,.55))}
+.reading-footer p{margin:4px 0 0;color:var(--muted);font:13px/1.5 var(--f-ui);max-width:520px}
+.reading-progress-row{font:600 12px var(--f-ui);color:var(--muted)}
+.writing-intro{padding:20px;margin-bottom:16px;border-radius:16px;background:linear-gradient(145deg,#2c1720,#45202f);color:#f4f1ea}
+.writing-intro h1{font:600 clamp(25px,5vw,36px)/1.1 var(--f-display);margin:7px 0}
+.writing-intro p{max-width:620px;color:rgba(244,241,234,.82);font:14px/1.6 var(--f-ui);margin:0}
+.writing-progress{display:flex;align-items:baseline;gap:8px;margin-top:12px;color:#edcfad;font:12px var(--f-ui)}
+.writing-progress strong{font:600 22px var(--f-display)}
+.writing-layout{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:10px;align-items:start}
+.writing-index{position:sticky;top:82px;display:flex;flex-direction:column;align-items:center;gap:2px;max-height:calc(100dvh - 180px);overflow-y:auto;overscroll-behavior:contain;padding:5px 2px;border-radius:18px;background:rgba(35,25,30,.07)}
+.writing-index button{width:29px;height:29px;min-height:29px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--ink);font:600 17px/1 var(--f-fa)}
+.writing-index button:active,.writing-index button:focus-visible{background:var(--plum);color:#fff}
+.writing-families{min-width:0}
+.writing-family-block{scroll-margin-top:82px;padding:14px!important;margin-bottom:10px!important}
+.writing-family-block .row.between{gap:8px;align-items:flex-start}
+.writing-family-block .mono-muted{max-width:58%;font-size:10px;line-height:1.35}
+.writing-family-block .letter-grid{gap:7px}
+.writing-family-block .l-tile{min-height:64px;padding:6px}
+.writing-family-block .lg{font-size:27px}
+.writing-family-block .ls{font-size:10px}
+.progress-heading{align-items:flex-start;margin:8px 0 18px}
+.progress-heading h1{font:600 32px/1.05 var(--f-display);margin:5px 0}
+.progress-heading p{margin:0;color:var(--muted);font:14px var(--f-ui)}
+.progress-settings{width:42px;height:42px}
+.progress-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.progress-summary-grid .editorial-block{margin:0;padding:16px}
+.progress-big{display:block;font:600 34px/1.1 var(--f-display);margin:8px 0;color:var(--plum)}
+.progress-summary-grid p{font:13px/1.45 var(--f-ui);color:var(--muted);margin:5px 0 12px}
+.backup-card{padding:18px;border:1px solid var(--rule);border-radius:16px;background:rgba(255,255,255,.62);margin-top:14px}
+.backup-card h2{font:600 22px/1.15 var(--f-display);margin:6px 0}
+.backup-card p{max-width:620px;color:var(--muted);font:13px/1.55 var(--f-ui)}
+.backup-card details,.dialogue-method{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule);font:12px/1.5 var(--f-ui);color:var(--muted)}
+.backup-card summary,.dialogue-method summary,.settings-advanced summary{cursor:pointer;font-weight:650;color:var(--ink)}
+.settings-advanced{margin-top:12px}
+.settings-advanced>summary{padding:10px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin-bottom:12px}
+.dialogue-heading{margin:0 0 12px}
+.dialogue-heading h1{font:600 clamp(26px,5vw,34px)/1.08 var(--f-display);margin:5px 0}
+.dialogue-heading p{margin:0;color:var(--muted);font:13px/1.5 var(--f-ui);max-width:600px}
+.dialogue-view .dialogue-card{padding:clamp(15px,4vw,24px);gap:10px}
+.dialogue-view .dialogue-fa{font-size:clamp(25px,6vw,35px);line-height:1.45}
+.dialogue-view .dialogue-trans{font-size:14px;line-height:1.45}
+.dialogue-view .dialogue-it{font-size:13px;line-height:1.45;margin-top:2px}
+.dialogue-reply-stage{margin-top:14px;padding:14px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.08)}
+.dialogue-stage-note{font:11px var(--f-ui);color:rgba(244,241,234,.68)}
+.dialogue-generate{width:100%;margin-top:10px;justify-content:center}
+.dialogue-reply-it{font:13px/1.45 var(--f-ui);color:#f4d8b8;margin:5px 0 10px}
+.dialogue-practice{padding:14px;margin-top:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(0,0,0,.12)}
+.dialogue-practice p{font:12px/1.5 var(--f-ui);color:rgba(244,241,234,.8);margin:5px 0 12px}
+.dialogue-practice .mic-trigger{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 15px;border-radius:24px}
+.dialogue-feedback{margin-top:12px;padding:12px;border-radius:10px;background:rgba(255,255,255,.09);font:13px/1.5 var(--f-ui)}
+.dialogue-feedback p{margin:6px 0;color:#f5e5d4}
+.dialogue-feedback-heard{font-weight:650;margin:8px 0}
+.dialogue-feedback-fa{font:22px/1.5 var(--f-fa);text-align:right;color:#fff;margin-top:8px}
+.dialogue-view .dialogue-pagination{margin-top:16px}
+.dialogue-method{padding:12px 2px}
+.mobile-nav{overflow-x:auto;justify-content:flex-start;gap:0;scrollbar-width:none}
+.mobile-nav::-webkit-scrollbar{display:none}
+.mobile-nav .m-tab{flex:1 0 48px;min-width:48px}
+@media(max-width:520px){
+ .mobile-nav .m-tab{flex:1 0 45px;min-width:45px}
+ .mobile-nav .m-tab span{font-size:8px}
+ .progress-summary-grid{gap:8px}
+ .progress-summary-grid .editorial-block{padding:12px}
+ .writing-layout{grid-template-columns:minmax(0,1fr) 30px;gap:6px}
+ .writing-index{top:72px}
+ .writing-index button{width:26px;height:27px}
+ .reading-footer{align-items:flex-start;flex-direction:column}
+ .dialogue-view .dialogue-card{padding:14px}
+}
