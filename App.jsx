@@ -45,7 +45,7 @@ const LEVELS = [
 
 const GUIDED_STEPS = [
   { index: 0, tab: 'alphabet', title: 'Lettura', short: 'Lettura', cta: 'Comincia a leggere', description: 'Riconosci parole e suoni nel loro contesto, un esercizio alla volta.' },
-  { index: 1, tab: 'lexicon', title: 'Parole di ogni giorno', short: 'Parole', cta: 'Continua con il vocabolario', description: 'Scopri espressioni vive di Teheran e aggiungile al tuo lessico.' },
+  { index: 1, tab: 'lexicon', title: 'Parole di ogni giorno', short: 'Lessico', cta: 'Continua con il lessico', description: 'Scopri espressioni vive di Teheran e aggiungile al tuo lessico.' },
   { index: 2, tab: 'builder', title: 'Costruisci le frasi', short: 'Frasi', cta: 'Passa alla grammatica', description: 'Metti in ordine le parole e prova a costruire frasi semplici.' },
   { index: 3, tab: 'dialogues', title: 'Ascolta una conversazione', short: 'Ascolto', cta: 'Ascolta i dialoghi', description: 'Riconosci le espressioni nel loro contesto e prova a rispondere.' },
   { index: 4, tab: 'practice', title: 'Parla in persiano', short: 'Parla', cta: 'Inizia a parlare', description: 'Usa ciò che hai incontrato in una conversazione libera.' }
@@ -347,6 +347,10 @@ export default function App() {
   const [globalCtx, setGlobalCtx] = useState('all');
   const guidedStep = Math.min(4, Math.max(0, Number(state.guidedStep) || 0));
   const guidedStepInfo = GUIDED_STEPS[guidedStep];
+  const dailyLetter = useMemo(() => {
+    const letters = ALPHABET_FAMILIES.flatMap((family) => family.letters.map((letter) => ({ letter, familyName: family.name })));
+    return letters[Math.floor(Date.now() / 86400000) % letters.length];
+  }, []);
   const openGuidedStep = (step = guidedStep) => {
     const next = GUIDED_STEPS[Math.min(4, Math.max(0, step))];
     setState((prev) => ({ ...prev, guidedStep: next.index }));
@@ -1343,7 +1347,7 @@ export default function App() {
             <button type="button" className="home-module home-module-featured" onClick={() => setTab('practice')}><span className="home-module-icon"><Mic size={21}/></span><span className="home-module-title">Live Speaking</span><span className="home-module-desc">Mettere in pratica ciò che sai con l'AI</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module" onClick={() => { setLexMasteryFilter('0'); setTab('lexicon'); }}><span className="home-module-icon"><Brain size={21}/></span><span className="home-module-title">Ripasso</span><span className="home-module-desc">Ritrovare e consolidare le parole</span><ArrowRight size={16} className="home-module-arrow"/></button>
           </div>
-          <p className="home-learning-note">Il percorso guidato ti propone il prossimo passo. Puoi interromperlo in qualsiasi momento, esplorare le altre sezioni o aggiungere una parola al tuo vocabolario: tutto confluisce nel tuo lessico personale.</p>
+          <p className="home-learning-note">Il percorso guidato ti propone il prossimo passo. Puoi interromperlo in qualsiasi momento, esplorare le altre sezioni o aggiungere una parola al tuo lessico: tutto confluisce nel tuo lessico personale.</p>
         </section>
       )}
 
@@ -1444,6 +1448,11 @@ export default function App() {
             <h1>Le lettere prendono forma.</h1>
             <p>Esplora ogni carattere, le sue quattro forme e il modo in cui si collega alle lettere vicine. Tocca una lettera per vedere esempi reali e ascoltarli.</p>
             <div className="writing-progress"><strong>{state.lettersStudied.length} / 32</strong><span>lettere già esplorate</span></div>
+            <button type="button" className="writing-daily-letter" onClick={() => { const anchor = document.getElementById('writing-letter-' + dailyLetter.letter.ch); if (anchor) openLetterPopover(dailyLetter.letter, dailyLetter.familyName, anchor); }}>
+              <span><small>LETTERA DEL GIORNO</small><strong>{dailyLetter.letter.ch}</strong></span>
+              <span><b>{dailyLetter.letter.name}</b><small>{dailyLetter.letter.sound} · Tocca per esplorare forme ed esempi</small></span>
+              <ArrowRight size={17}/>
+            </button>
           </div>
           <div className="writing-layout">
             <div className="writing-families">
