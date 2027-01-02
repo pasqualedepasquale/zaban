@@ -1352,6 +1352,16 @@ export default function App() {
                   const ok = opt === activeDrill.trans;
                   setDrillFeedback({ ok, choice: opt });
                   logEvent('Lettura · ' + activeDrill.ctx, `${activeDrill.fa} (${activeDrill.trans})`, activeDrill.it, ok);
+                  if (ok && guidedStep === 0) {
+                    const completed = new Set(state.readingCompleted || []);
+                    completed.add(activeDrill.fa);
+                    setState((prev) => ({ ...prev, readingCompleted: [...completed] }));
+                    if (filteredDrills.every((drill) => completed.has(drill.fa))) {
+                      window.setTimeout(() => openGuidedStep(1), 900);
+                    } else {
+                      window.setTimeout(() => { setDrillIdx((i) => Math.min(i + 1, drillDeck.length - 1)); setDrillFeedback(null); setShowParts(false); }, 750);
+                    }
+                  }
                 }}>{opt}</button>
               ))}
             </div>
@@ -1361,7 +1371,7 @@ export default function App() {
               <button type="button" className="btn-plum" onClick={() => handleAudio(activeDrill.fa)}><Volume2 size={15} /> Ascolta</button>
               <button type="button" className="btn-ghost" disabled={drillIdx <= 0} onClick={() => { setDrillIdx((i) => Math.max(0, i - 1)); setDrillFeedback(null); setShowParts(false); }}>← Precedente</button>
               <span className="mono-muted" style={{ alignSelf: 'center' }}>{drillIdx + 1} / {drillDeck.length}</span>
-              <button type="button" className="btn-ink" onClick={() => { if (drillIdx >= drillDeck.length - 1 && guidedStep === 0) { openGuidedStep(1); } else { setDrillIdx((i) => (i + 1) % drillDeck.length); setDrillFeedback(null); setShowParts(false); } }}>Prossima <ChevronRight size={15} /></button>
+              <button type="button" className="btn-ink" onClick={() => { setDrillIdx((i) => (i + 1) % drillDeck.length); setDrillFeedback(null); setShowParts(false); }}>Prossima <ChevronRight size={15} /></button>
             </div>
 
             {drillFeedback && (
