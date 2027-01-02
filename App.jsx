@@ -1253,12 +1253,12 @@ export default function App() {
           </div>
           <div className="home-next action-stage">
             <MuqarnasStagePattern />
-            <div className="row between home-next-top"><span className="kicker">IL TUO PERCORSO</span><span className="home-level">A1 · Fondamenta</span></div>
+            <div className="row between home-next-top"><span className="kicker">IL TUO PERCORSO</span><span className="home-level">PERCORSO GUIDATO</span></div>
             <h2>Dieci minuti per il tuo persiano.</h2>
             <p>Una sessione breve, costruita per alternare scoperta, richiamo e pratica.</p>
             <div className="home-session-flow"><span><b>02′</b> Ripasso</span><i /><span><b>03′</b> Scoperta</span><i /><span><b>03′</b> Ascolto</span><i /><span><b>02′</b> Uso</span></div>
-            <button type="button" className="btn-plum home-start" onClick={() => { setTab('alphabet'); setDrillFeedback(null); }}>Inizia la sessione <ArrowRight size={16} /></button>
-            <div className="home-footnote">Il programma si adatterà progressivamente ai tuoi risultati.</div>
+            <button type="button" className="btn-plum home-start" onClick={() => { setTab('alphabet'); setDrillFeedback(null); }}>Comincia dall’alfabeto <ArrowRight size={16} /></button>
+            <div className="home-footnote">La struttura delle sessioni quotidiane sarà costruita sui tuoi progressi.</div>
           </div>
           <div className="home-section-heading"><div><span className="kicker">ESPLORA</span><h2>Le tue aree di apprendimento</h2></div><span className="home-count">06 MODULI</span></div>
           <div className="home-module-grid">
@@ -1827,7 +1827,7 @@ export default function App() {
                 <button type="button" className="btn-plum" onClick={() => handleAudio(item.fa)}><Volume2 size={15}/> Ascolta</button>
                 <button type="button" className="btn-ghost" onClick={() => setDialogueShowTranslation(v => !v)}>{dialogueShowTranslation ? 'Nascondi italiano' : 'Mostra italiano'}</button>
               </div>
-              <div className="dialogue-model"><span className="kicker">PROVA A RISPONDERE</span><p>{item.model}</p><button type="button" className="inline-audio" onClick={() => handleAudio(item.model)}><Volume2 size={13}/> Ascolta la risposta</button></div>
+              <div className="dialogue-model"><span className="kicker">PROVA A RISPONDERE</span><p>{item.model}</p><span className="dialogue-model-note">Esempio di risposta · traslitterazione</span></div>
               <div className="row between dialogue-pagination">
                 <button type="button" className="btn-ghost" disabled={dialogueIdx === 0} onClick={() => setDialogueIdx(i => Math.max(0, i - 1))}>← Precedente</button>
                 <button type="button" className="btn-ink" onClick={() => setDialogueIdx(i => (i + 1) % deck.length)}>Prossimo dialogo <ChevronRight size={15}/></button>
