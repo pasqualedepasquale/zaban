@@ -1,7 +1,7 @@
 name: Build ZABĀN
 on:
   push:
-    branches: [feature/zaban-2-6-guided-learning-design]
+    branches: ['feature/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
