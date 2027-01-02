@@ -762,6 +762,35 @@ export default function App() {
     try { rec.start(); } catch (e) { recRef.current = null; setRecordingTarget(null); }
   };
 
+  const finishDialogueRecording = async () => {
+    if (recRef.current !== 'media') return;
+    try {
+      setRecordingTarget(null); setVoiceLevel(0); recRef.current = null; setDialogueSending(true); setDialogueFeedback(null);
+      const { base64, mimeType } = await stopMicRecording();
+      if (!base64) { setErrorBanner('Non ho ricevuto audio. Riprova parlando vicino al microfono.'); return; }
+      const sys = 'Sei un insegnante madrelingua di persiano colloquiale di Teheran. Lo studente italiano sta imitando una frase modello del dialogo. Valuta con gentilezza la comprensibilità, pronuncia e intonazione. Trascrivi ciò che hai sentito in user_trans; in corr indica una correzione concreta o lascia vuoto se va bene. Restituisci JSON con user_trans, fa, trans, phon, it, corr.';
+      const target = OFFLINE_DIALOGUES[globalCtx]?.[dialogueIdx] || OFFLINE_DIALOGUES.all[dialogueIdx % OFFLINE_DIALOGUES.all.length];
+      const parsed = await audioTurnWithGemini(base64, mimeType, sys, 'Domanda: ' + target.fa + '\nRisposta attesa: ' + (target.modelFa || target.model), state.apiKey);
+      setDialogueFeedback(parsed);
+      logEvent('Dialoghi · Pronuncia', parsed.user_trans || '', parsed.corr || parsed.it || '', !parsed.corr);
+    } catch (err) {
+      setErrorBanner('Non sono riuscito a valutare la registrazione: ' + (err?.message || 'errore audio'));
+    } finally { setDialogueSending(false); }
+  };
+
+  const toggleDialogueMic = async () => {
+    unlockAudioForIOS();
+    if (!state.apiKey) { notify('Per valutare la tua pronuncia, configura Gemini nelle Impostazioni.'); setKeyDraft(state.apiKey); setSettingsOpen(true); return; }
+    if (recordingTarget === 'dialogue') { await finishDialogueRecording(); return; }
+    try {
+      stopActiveAudio(); recRef.current = 'media'; setRecordingTarget('dialogue'); setDialogueFeedback(null);
+      await startMicRecording(() => finishDialogueRecording(), (lvl) => setVoiceLevel(lvl));
+    } catch (err) {
+      recRef.current = null; setRecordingTarget(null); setVoiceLevel(0);
+      setErrorBanner('Microfono non consentito: abilitalo nelle impostazioni di Safari.');
+    }
+  };
+
   // Barge-in + Hold/Tap Live Voice controls (unlocks iOS audio synchronously on press!)
   const startLiveVoice = async () => {
     unlockAudioForIOS();
@@ -1880,9 +1909,7 @@ export default function App() {
         const item = deck[dialogueIdx % deck.length];
         return (
           <section className="view-enter dialogue-view">
-            <div className="kicker">DIALOGHI DI TEHERAN · ASCOLTO GUIDATO</div>
-            <h1>Ascolta. Comprendi. Rispondi.</h1>
-            <p className="dialogue-intro">Piccole situazioni quotidiane per familiarizzare con il persiano parlato prima di una conversazione libera.</p>
+            <div className="dialogue-heading"><span className="kicker">DIALOGHI DI TEHERAN</span><h1>Ascolta, capisci, ripeti.</h1><p>Una battuta alla volta. Prima ascolti il dialogo, poi scopri la risposta e provi a imitarla.</p></div>
             <div className="dialogue-card action-stage">
               <MuqarnasStagePattern />
               <div className="row between"><span className="kicker">EPISODIO · {String(dialogueIdx + 1).padStart(2, '0')} / {deck.length}</span><span className="home-level">Teheran · parlato</span></div>
@@ -1891,21 +1918,37 @@ export default function App() {
               {item.phon && <div className="dialogue-phon">{item.phon}</div>}
               {dialogueShowTranslation && <div className="dialogue-it">{item.it}</div>}
               <div className="row dialogue-actions">
-                <button type="button" className="btn-plum" onClick={() => handleAudio(item.fa)}><Volume2 size={15}/> Ascolta</button>
-                <button type="button" className="btn-ghost" onClick={() => setDialogueShowTranslation(v => !v)}>{dialogueShowTranslation ? 'Nascondi italiano' : 'Mostra italiano'}</button>
+                <button type="button" className="btn-plum" onClick={async () => { await handleAudio(item.fa); if (item.modelFa) await handleAudio(item.modelFa); }}><Volume2 size={15}/> Ascolta domanda e risposta</button>
+                <button type="button" className="btn-ghost sm" onClick={() => setDialogueShowTranslation(v => !v)}>{dialogueShowTranslation ? 'Nascondi IT' : 'Mostra IT'}</button>
               </div>
-              <div className="dialogue-model dialogue-reply-stage">
-                <span className="kicker">ORA TOCCA A TE</span>
-                <p>Prima ascolta la battuta. Quando vuoi, apri la risposta d’esempio e ascoltala.</p>
-                {!dialogueReplyOpen ? <button type="button" className="btn-plum sm" onClick={() => { setDialogueReplyOpen(true); if (item.modelFa) handleAudio(item.modelFa); }}>Ascolta la risposta <Volume2 size={14}/></button> : <><div className="dialogue-reply-fa" dir="rtl">{item.modelFa || item.model}</div><div className="dialogue-reply-trans">{item.model}</div><button type="button" className="btn-ghost sm" onClick={() => item.modelFa && handleAudio(item.modelFa)}><Volume2 size={14}/> Ripeti risposta</button></>}
+              <div className="dialogue-reply-stage">
+                <div className="row between"><span className="kicker">LA RISPOSTA</span><span className="dialogue-stage-note">Significato incluso</span></div>
+                {!dialogueReplyOpen ? <button type="button" className="btn-ink dialogue-generate" onClick={() => { setDialogueReplyOpen(true); setDialogueFeedback(null); }}>Genera la risposta <Sparkles size={14}/></button> : <>
+                  <div className="dialogue-reply-fa" dir="rtl">{item.modelFa || item.model}</div>
+                  <div className="dialogue-reply-trans">{item.model}</div>
+                  <div className="dialogue-reply-it">{item.modelIt || 'Traduzione italiana non ancora disponibile.'}</div>
+                  <button type="button" className="btn-ghost sm" onClick={() => item.modelFa && handleAudio(item.modelFa)}><Volume2 size={14}/> Ascolta la risposta</button>
+                </>}
               </div>
+              {dialogueReplyOpen && <div className="dialogue-practice">
+                <div><span className="kicker">ORA PROVA TU</span><p>Imita la risposta. ZABĀN ascolta e ti suggerisce come migliorare pronuncia e intonazione.</p></div>
+                <button type="button" className={recordingTarget === 'dialogue' ? 'mic-trigger rec' : 'mic-trigger'} onClick={toggleDialogueMic} disabled={dialogueSending} aria-label={recordingTarget === 'dialogue' ? 'Ferma e valuta' : 'Registra la tua risposta'}>{dialogueSending ? <RotateCcw size={18}/> : recordingTarget === 'dialogue' ? <MicOff size={18}/> : <Mic size={18}/>}<span>{dialogueSending ? 'Valuto…' : recordingTarget === 'dialogue' ? 'Ferma' : 'Registra la tua voce'}</span></button>
+                {dialogueFeedback && <div className="dialogue-feedback">
+                  <div className="kicker">IL TUO RISULTATO</div>
+                  <div className="dialogue-feedback-heard">{dialogueFeedback.user_trans || 'Voce ricevuta'}</div>
+                  {dialogueFeedback.corr && <p><strong>Un suggerimento:</strong> {dialogueFeedback.corr}</p>}
+                  {dialogueFeedback.phon && <p><strong>Pronuncia:</strong> {dialogueFeedback.phon}</p>}
+                  {dialogueFeedback.it && <p>{dialogueFeedback.it}</p>}
+                  {dialogueFeedback.fa && <div className="dialogue-feedback-fa" dir="rtl">{dialogueFeedback.fa}</div>}
+                </div>}
+              </div>}
               <div className="row between dialogue-pagination">
-                <button type="button" className="btn-ghost" disabled={dialogueIdx === 0} onClick={() => { setDialogueIdx(i => Math.max(0, i - 1)); setDialogueReplyOpen(false); }}>← Precedente</button>
-                <button type="button" className="btn-ink" onClick={() => { setDialogueIdx(i => (i + 1) % deck.length); setDialogueReplyOpen(false); }}>Prossimo dialogo <ChevronRight size={15}/></button>
+                <button type="button" className="btn-ghost" disabled={dialogueIdx === 0} onClick={() => { setDialogueIdx(i => Math.max(0, i - 1)); setDialogueReplyOpen(false); setDialogueFeedback(null); }}>← Precedente</button>
+                <button type="button" className="btn-ink" onClick={() => { setDialogueIdx(i => (i + 1) % deck.length); setDialogueReplyOpen(false); setDialogueFeedback(null); }}>Prossimo dialogo <ChevronRight size={15}/></button>
               </div>
             </div>
-            <div className="editorial-block"><strong>Un piccolo metodo</strong><p>Prima ascolta senza leggere. Poi segui il testo in persiano, verifica la traslitterazione e il significato. Infine ripeti ad alta voce cercando di imitare ritmo e intonazione.</p></div>
-            <GuidedNextStep number={5} title="Adesso tocca a te" description="Hai ascoltato il persiano in contesto. È il momento di usare le parole e le frasi in una conversazione." button="Apri Live Speaking" onClick={() => openGuidedStep(4)} />
+            <details className="dialogue-method"><summary>Come funziona l'esercizio</summary><p>Ascolta entrambe le battute, controlla il significato in italiano, genera la risposta, ascoltala e poi registrati mentre la imiti. Puoi ripetere tutte le volte che vuoi prima di passare al dialogo successivo.</p></details>
+            <GuidedNextStep number={5} title="Adesso tocca a te" description="Porta le espressioni ascoltate in una conversazione libera." button="Apri Live Speaking" onClick={() => openGuidedStep(4)} />
           </section>
         );
       })()}
