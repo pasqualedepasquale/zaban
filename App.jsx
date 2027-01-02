@@ -1163,11 +1163,12 @@ export default function App() {
 
   const exportJSON = () => {
     const { apiKey: _omitApiKey, ...safeState } = state;
+    const portableBackup = { format: 'zaban-learning-backup', version: '2.8.0', exportedAt: new Date().toISOString(), learnerState: safeState, ai_handover: buildAIPrompt() };
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(safeState, null, 2)], { type: 'application/json' }));
-    a.download = 'zaban_backup.json';
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(portableBackup, null, 2)], { type: 'application/json' }));
+    a.download = 'zaban-conoscenza-ai.json';
     a.click();
-    notify('Backup esportato (API Key esclusa per sicurezza).');
+    notify('La tua conoscenza ZABĀN è stata esportata. API key esclusa.');
   };
 
   const exportCSV = () => {
@@ -1185,14 +1186,16 @@ export default function App() {
     const r = new FileReader();
     r.onload = () => {
       try {
-        const p = JSON.parse(r.result);
+        const rawBackup = JSON.parse(r.result);
+        const p = rawBackup.learnerState || rawBackup;
         setState((prev) => ({
           ...prev,
-          apiKey: prev.apiKey, // never overwrite or import API keys from backup files
-          lexicon: Array.isArray(p.lexicon) ? p.lexicon : prev.lexicon,
+          apiKey: prev.apiKey,
+          lexicon: Array.isArray(p.lexicon) ? dedupeLexicon([...p.lexicon, ...prev.lexicon]) : prev.lexicon,
           history: Array.isArray(p.history) ? p.history : prev.history,
           errors: Array.isArray(p.errors) ? p.errors : prev.errors,
-          lettersStudied: Array.isArray(p.lettersStudied) ? p.lettersStudied : prev.lettersStudied
+          lettersStudied: Array.isArray(p.lettersStudied) ? p.lettersStudied : prev.lettersStudied,
+          readingCompleted: Array.isArray(p.readingCompleted) ? p.readingCompleted : prev.readingCompleted
         }));
         notify('Backup importato (API Key locale mantenuta)!');
       } catch (e) { notify('File JSON non valido.'); }
@@ -2060,12 +2063,11 @@ export default function App() {
           <div className="sheet">
             <div className="sheet-handle" />
             <div className="row between" style={{ marginBottom: 10 }}>
-              <strong>AI Live &amp; Voce Neurale Persiana</strong>
+              <strong>Impostazioni</strong>
               <button type="button" className="btn-ghost sm" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
             </div>
-            <p className="diag-body" style={{ marginBottom: 12 }}>
-              Con la chiave gratuita di Google AI Studio attivi <strong>Gemini Flash Live</strong> (con fallback automatico tra i modelli gratuiti) e la <strong>pronuncia vocale persiana reale</strong>.
-            </p>
+            <p className="diag-body" style={{ marginBottom: 12 }}>Preferenze e servizi collegati a ZABĀN. Le opzioni tecniche sono raccolte qui, senza occupare la dashboard dei progressi.</p>
+            <details className="settings-advanced"><summary>AI Live, voce e impostazioni avanzate</summary>
             <div style={{ marginBottom: 14 }}>
               <a className="inline-audio" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
                 <ExternalLink size={13} /> Apri Google AI Studio (gratis)
@@ -2139,6 +2141,7 @@ export default function App() {
               <button type="button" className="btn-ghost" onClick={() => { setKeyDraft(''); setState((p) => ({ ...p, apiKey: '' })); notify('Rimossa.'); }}>Rimuovi</button>
               <button type="button" className="btn-plum" onClick={() => { clearTtsCooldown(); setState((p) => ({ ...p, apiKey: keyDraft.trim() })); setSettingsOpen(false); notify(keyDraft.trim() ? 'AI Live attivato!' : 'Salvato.'); }}>Salva</button>
             </div>
+            </details>
           </div>
         </div>
       )}
