@@ -44,7 +44,7 @@ const LEVELS = [
 ];
 
 const GUIDED_STEPS = [
-  { index: 0, tab: 'alphabet', title: 'Alfabeto e lettura', short: 'Lettura', cta: 'Comincia dall’alfabeto', description: 'Riconosci le lettere, osserva le forme e associa i suoni alle parole.' },
+  { index: 0, tab: 'alphabet', title: 'Lettura', short: 'Lettura', cta: 'Comincia a leggere', description: 'Riconosci parole e suoni nel loro contesto, un esercizio alla volta.' },
   { index: 1, tab: 'lexicon', title: 'Parole di ogni giorno', short: 'Parole', cta: 'Continua con il vocabolario', description: 'Scopri espressioni vive di Teheran e aggiungile al tuo lessico.' },
   { index: 2, tab: 'builder', title: 'Costruisci le frasi', short: 'Frasi', cta: 'Passa alla grammatica', description: 'Metti in ordine le parole e prova a costruire frasi semplici.' },
   { index: 3, tab: 'dialogues', title: 'Ascolta una conversazione', short: 'Ascolto', cta: 'Ascolta i dialoghi', description: 'Riconosci le espressioni nel loro contesto e prova a rispondere.' },
@@ -1343,7 +1343,7 @@ export default function App() {
             <button type="button" className="home-module home-module-featured" onClick={() => setTab('practice')}><span className="home-module-icon"><Mic size={21}/></span><span className="home-module-title">Live Speaking</span><span className="home-module-desc">Mettere in pratica ciò che sai con l'AI</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module" onClick={() => { setLexMasteryFilter('0'); setTab('lexicon'); }}><span className="home-module-icon"><Brain size={21}/></span><span className="home-module-title">Ripasso</span><span className="home-module-desc">Ritrovare e consolidare le parole</span><ArrowRight size={16} className="home-module-arrow"/></button>
           </div>
-          <p className="home-learning-note">Il percorso guidato ti propone il prossimo passo. Puoi interromperlo in qualsiasi momento, esplorare le altre sezioni o aggiungere una parola al tuo vocabolario: tutto confluisce nel tuo lessico personale.</p>>
+          <p className="home-learning-note">Il percorso guidato ti propone il prossimo passo. Puoi interromperlo in qualsiasi momento, esplorare le altre sezioni o aggiungere una parola al tuo vocabolario: tutto confluisce nel tuo lessico personale.</p>
         </section>
       )}
 
@@ -2001,14 +2001,14 @@ export default function App() {
       )}
       {/* MOBILE BOTTOM BAR */}
       <nav className="mobile-nav" aria-label="Navigazione principale">
-        <button type="button" className={\`m-tab \${tab === 'home' ? 'active' : ''}\`} onClick={() => setTab('home')}><Home size={18} /><span>Home</span></button>
-        <button type="button" className={\`m-tab \${tab === 'alphabet' ? 'active' : ''}\`} onClick={() => setTab('alphabet')}><BookOpen size={18} /><span>Lettura</span></button>
-        <button type="button" className={\`m-tab \${tab === 'writing' ? 'active' : ''}\`} onClick={() => setTab('writing')}><PenLine size={18} /><span>Scrittura</span></button>
-        <button type="button" className={\`m-tab \${tab === 'builder' ? 'active' : ''}\`} onClick={() => setTab('builder')}><Layers size={18} /><span>Grammatica</span></button>
-        <button type="button" className={\`m-tab \${tab === 'lexicon' ? 'active' : ''}\`} onClick={() => setTab('lexicon')}><List size={18} /><span>Lessico</span></button>
-        <button type="button" className={\`m-tab \${tab === 'dialogues' ? 'active' : ''}\`} onClick={() => setTab('dialogues')}><MessageCircle size={18} /><span>Dialoghi</span></button>
-        <button type="button" className={\`m-tab \${tab === 'practice' ? 'active' : ''}\`} onClick={() => setTab('practice')}><Headphones size={18} /><span>Live AI</span></button>
-        <button type="button" className={\`m-tab \${tab === 'diary' ? 'active' : ''}\`} onClick={() => setTab('diary')}><Clock size={18} /><span>Progressi</span></button>
+        <button type="button" className={`m-tab ${tab === 'home' ? 'active' : ''}`} onClick={() => setTab('home')}><Home size={18} /><span>Home</span></button>
+        <button type="button" className={`m-tab ${tab === 'alphabet' ? 'active' : ''}`} onClick={() => setTab('alphabet')}><BookOpen size={18} /><span>Lettura</span></button>
+        <button type="button" className={`m-tab ${tab === 'writing' ? 'active' : ''}`} onClick={() => setTab('writing')}><PenLine size={18} /><span>Scrittura</span></button>
+        <button type="button" className={`m-tab ${tab === 'builder' ? 'active' : ''}`} onClick={() => setTab('builder')}><Layers size={18} /><span>Grammatica</span></button>
+        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={18} /><span>Lessico</span></button>
+        <button type="button" className={`m-tab ${tab === 'dialogues' ? 'active' : ''}`} onClick={() => setTab('dialogues')}><MessageCircle size={18} /><span>Dialoghi</span></button>
+        <button type="button" className={`m-tab ${tab === 'practice' ? 'active' : ''}`} onClick={() => setTab('practice')}><Headphones size={18} /><span>Live AI</span></button>
+        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={18} /><span>Progressi</span></button>
       </nav>
 
       {/* BOTTOM SHEET 1: CONTESTO, LIVELLO & LEGGIBILITÀ */}
