@@ -40,7 +40,7 @@ const M_LABELS = ['Da ripassare', 'In corso', 'Acquisito'];
 const LEVELS = [
   { num: 1, name: 'Fondamenta', desc: 'SOV, presente/passato, negazione e frasi base' },
   { num: 2, name: 'Quotidiano', desc: 'Verbi composti, caffè, lavoro, telefonate e dāshtan' },
-  { num: 3, name: 'Colloquiale', desc: 'Slang tehraniano, ta' + "'" + 'ārof e conversazione fluida' }
+  { num: 3, name: "Colloquiale", desc: "Slang tehraniano, ta'ārof e conversazione fluida" }
 ];
 
 const GUIDED_STEPS = [
