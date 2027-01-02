@@ -1129,13 +1129,23 @@ export default function App() {
     const q = norm(lexQuery);
     const list = dedupeLexicon(state.lexicon).filter((x) => {
       if (lexContextFilter !== 'all' && x.ctx !== lexContextFilter) return false;
-      if (lexInitialFilter !== 'all' && norm(x.spoken || x.std || '').charAt(0) !== lexInitialFilter.toLowerCase()) return false;
       if (q && !norm(`${x.spoken} ${x.std} ${x.it} ${x.lit} ${x.fa}`).includes(q)) return false;
       return true;
     });
     const field = lexSort === 'fa' ? 'fa' : 'spoken';
     return list.sort((a, b) => String(a[field] || '').localeCompare(String(b[field] || ''), lexSort === 'fa' ? 'fa' : 'it', { sensitivity: 'base' }));
-  }, [state.lexicon, lexContextFilter, lexInitialFilter, lexQuery, lexSort]);
+  }, [state.lexicon, lexContextFilter, lexQuery, lexSort]);
+
+  const lexGroups = useMemo(() => {
+    const rows = filteredLex.filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter);
+    const grouped = new Map();
+    rows.forEach((entry) => {
+      const initial = Array.from(norm(entry.spoken || entry.std || '')).slice(0, 1)[0]?.toLocaleUpperCase() || '#';
+      if (!grouped.has(initial)) grouped.set(initial, []);
+      grouped.get(initial).push(entry);
+    });
+    return [...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0], lexSort === 'fa' ? 'fa' : 'it', { sensitivity: 'base' }));
+  }, [filteredLex, lexMasteryFilter, lexSort]);
 
   const proposals = useMemo(() => {
     const pool = state.lexicon.filter((x) => Number(x.mastery) < 2 && (!x.lvl || x.lvl <= state.currentLevel + 1) && (globalCtx === 'all' || x.ctx === globalCtx));
@@ -1867,9 +1877,8 @@ export default function App() {
 
           <input type="text" className="line-input" style={{ width: '100%', margin: '2px 0 10px' }} value={lexQuery} onChange={(e) => setLexQuery(e.target.value)} placeholder="Cerca una parola in italiano, فارسی o traslitterazione…" />
 
-          <div className="lexicon-filter-grid">
+          <div className="lexicon-filter-grid lexicon-filter-single">
             <label><span className="kicker">Categoria</span><select className="quick-select" value={lexContextFilter} onChange={(e) => setLexContextFilter(e.target.value)}><option value="all">Tutte le categorie</option>{lexContextOptions.map((ctx) => <option key={ctx} value={ctx}>{CONTEXTS.find((c) => c.id === ctx)?.label || ctx}</option>)}</select></label>
-            <label><span className="kicker">Iniziale</span><select className="quick-select" value={lexInitialFilter} onChange={(e) => setLexInitialFilter(e.target.value)}><option value="all">Tutte le lettere</option>{Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ').map((letter) => <option key={letter} value={letter.toLowerCase()}>{letter}</option>)}</select></label>
           </div>
           <div className="row between" style={{ gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
             <span className="mono-muted">{filteredLex.length} parole · filtra senza scorrere tutto l’elenco</span>
@@ -1884,22 +1893,31 @@ export default function App() {
             ))}
           </div>
 
-          <div>
-            {filteredLex
-              .filter((x) => lexMasteryFilter === 'all' || String(x.mastery) === lexMasteryFilter)
-              .map((x) => (
-                <div key={x.id} id={!x.id.startsWith('ati_') ? `lex-item-${x.id}` : undefined} className={`lex-row ${highlightedLexId === x.id ? 'lex-highlight' : ''}`}>
-                  <div><div style={{ fontWeight: 700, fontSize: 17 }}>{x.spoken}</div><div className="mono-muted">{x.phon}</div></div>
-                  <div className="fa-inline" style={{ textAlign: 'right' }}>{x.fa}</div>
-                  <div style={{ fontSize: 13, color: 'var(--muted)' }}>{x.lit}</div>
-                  <div className="it-ochre">{x.it}</div>
-                  <div className="row">
-                    <button type="button" className="inline-audio" onClick={() => handleAudio(x.fa)}><Volume2 size={13} /> FA</button>
-                    <button type="button" className="inline-audio" style={{ color: 'var(--muted)' }} onClick={() => playItalianAudio(x.it)}>IT</button>
-                    <button type="button" className="btn-ghost sm" onClick={() => cycleMastery(x.id)}>{M_LABELS[x.mastery]}</button>
-                  </div>
-                </div>
+          <div className="lexicon-browse-layout">
+            <div className="lexicon-browse-list" id="lexicon-browse-list">
+              {lexGroups.map(([letter, entries]) => (
+                <section key={letter} id={'lex-group-' + letter} className="lexicon-letter-group">
+                  <div className="lexicon-group-heading">{letter}<span>{entries.length}</span></div>
+                  {entries.map((x) => (
+                    <div key={x.id} id={!x.id.startsWith('ati_') ? 'lex-item-' + x.id : undefined} className={'lex-row ' + (highlightedLexId === x.id ? 'lex-highlight' : '')}>
+                      <div><div style={{ fontWeight: 700, fontSize: 16 }}>{x.spoken}</div><div className="mono-muted">{x.phon}</div></div>
+                      <div className="fa-inline" style={{ textAlign: 'right' }}>{x.fa}</div>
+                      <div className="lex-row-note">{x.lit}</div>
+                      <div className="it-ochre">{x.it}</div>
+                      <div className="row">
+                        <button type="button" className="inline-audio" onClick={() => handleAudio(x.fa)}><Volume2 size={13}/> FA</button>
+                        <button type="button" className="inline-audio" style={{ color: 'var(--muted)' }} onClick={() => playItalianAudio(x.it)}>IT</button>
+                        <button type="button" className="btn-ghost sm" onClick={() => cycleMastery(x.id)}>{M_LABELS[x.mastery]}</button>
+                      </div>
+                    </div>
+                  ))}
+                </section>
               ))}
+            </div>
+            <aside className="lexicon-letter-rail" aria-label="Indice alfabetico rapido">
+              <button type="button" onClick={() => document.getElementById('lexicon-browse-list')?.scrollTo({ top: 0, behavior: 'smooth' })}>•</button>
+              {lexGroups.map(([letter]) => <button key={letter} type="button" onClick={() => document.getElementById('lex-group-' + letter)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{letter}</button>)}
+            </aside>
           </div>
           <GuidedNextStep number={3} title="Dalle parole alle frasi" description="Hai raccolto nuove parole: il prossimo passo è vedere come si combinano per esprimere un pensiero." button="Continua con la grammatica" onClick={() => openGuidedStep(2)} />
         </section>
