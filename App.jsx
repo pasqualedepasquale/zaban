@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   MessageCircle, BookOpen, Layers, List, SlidersHorizontal, Volume2, Mic, MicOff,
-  Settings, RotateCcw, Send, Check, X, Sparkles, ChevronRight, ExternalLink,
+  Settings, RotateCcw, Send, Check, X, Sparkles, ChevronRight, ExternalLink, PenLine,
   Copy, Download, Upload, Eye, EyeOff, ArrowRight, Plus, Clock, Search, Home, Headphones, Brain, GraduationCap
 } from 'lucide-react';
 import {
@@ -1955,47 +1955,39 @@ export default function App() {
 
       {/* ===================== 05 · DIARIO ===================== */}
       {tab === 'diary' && (
-        <section className="view-enter">
+        <section className="view-enter progress-view">
+          <div className="progress-heading row between">
+            <div><span className="kicker">IL TUO PERCORSO</span><h1>Progressi</h1><p>Quello che impari, passo dopo passo.</p></div>
+            <button type="button" className="icon-trigger progress-settings" onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }} aria-label="Apri impostazioni"><Settings size={19}/></button>
+          </div>
           <div className="kpi-band action-stage">
             <MuqarnasStagePattern />
             <div><div className="kicker">Livello</div><div className="kpi-num">0{activeLevelObj.num} · {activeLevelObj.name}</div></div>
-            <div><div className="kicker">Pratica</div><div className="kpi-num">{state.history.length}</div></div>
+            <div><div className="kicker">Sessioni</div><div className="kpi-num">{state.history.length}</div></div>
             <div><div className="kicker">Accuratezza</div><div className="kpi-num">{acc}</div></div>
             <div><div className="kicker">Lettere</div><div className="kpi-num">{state.lettersStudied.length}/32</div></div>
           </div>
-
-          <div className="editorial-block">
-            <div className="kicker" style={{ color: 'var(--lapis)' }}>AI Live + Voce Neurale Persiana (60s da iPhone)</div>
-            <ol className="guide-list">
-              <li>Apri <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer"><strong>aistudio.google.com/apikey</strong></a> ed entra con Google.</li>
-              <li>Tocca <strong>Create API key</strong> (gratuita) e copia il codice <code>AIza...</code>.</li>
-              <li>Tocca l’ingranaggio ⚙ in alto a destra → incolla → <strong>Salva</strong>.</li>
-            </ol>
-            <button type="button" className="btn-plum sm" onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }}>Apri Setup AI Live</button>
+          <div className="progress-summary-grid">
+            <div className="editorial-block"><span className="kicker">LESSICO PERSONALE</span><strong className="progress-big">{state.lexicon.length}</strong><p>Parole, espressioni e frasi raccolte nel tempo.</p><button type="button" className="btn-ghost sm" onClick={() => setTab('lexicon')}>Apri il lessico <ArrowRight size={13}/></button></div>
+            <div className="editorial-block"><span className="kicker">DA RIPASSARE</span><strong className="progress-big">{state.lexicon.filter((x) => x.mastery === 0).length}</strong><p>Elementi che meritano un nuovo passaggio.</p><button type="button" className="btn-ghost sm" onClick={() => { setLexMasteryFilter('0'); setTab('lexicon'); }}>Ripassa ora <ArrowRight size={13}/></button></div>
           </div>
-
-          <div className="editorial-block">
-            <div className="kicker">Handover per Gemini &amp; Backup</div>
-            <textarea className="prompt-box" readOnly value={buildAIPrompt()} />
-            <div className="row" style={{ marginTop: 12 }}>
-              <button type="button" className="btn-plum sm" onClick={() => { navigator.clipboard?.writeText(buildAIPrompt()); notify('Prompt copiato!'); }}><Copy size={13} /> Copia Prompt</button>
-              <button type="button" className="btn-ghost sm" onClick={exportJSON}><Download size={13} /> JSON</button>
-              <button type="button" className="btn-ghost sm" onClick={exportCSV}><Download size={13} /> CSV</button>
-              <label className="btn-ghost sm" style={{ cursor: 'pointer' }}><Upload size={13} /> Importa<input type="file" accept=".json" onChange={importJSON} style={{ display: 'none' }} /></label>
-            </div>
+          <div className="backup-card">
+            <div><span className="kicker">LA TUA CONOSCENZA, SEMPRE TUA</span><h2>Porta ZABĀN con te.</h2><p>Esporta il tuo percorso, il lessico e i progressi in un file leggibile anche da Gemini e da altri strumenti di AI.</p></div>
+            <div className="row wrap"><button type="button" className="btn-plum" onClick={exportJSON}><Download size={15}/> Esporta conoscenza per AI</button><label className="btn-ghost sm" style={{cursor:'pointer'}}><Upload size={14}/> Ripristina backup<input type="file" accept=".json" onChange={importJSON} style={{display:'none'}}/></label></div>
+            <details><summary>Come usare il backup con un altro assistente</summary><p>Allega il file esportato a Gemini o a un altro assistente e chiedigli di leggere la sezione <code>ai_handover</code> e lo stato di apprendimento. Il file non contiene la tua API key.</p></details>
           </div>
         </section>
       )}
-
       {/* MOBILE BOTTOM BAR */}
       <nav className="mobile-nav" aria-label="Navigazione principale">
-        <button type="button" className={`m-tab ${tab === 'home' ? 'active' : ''}`} onClick={() => setTab('home')}><Home size={18} /><span>Home</span></button>
-        <button type="button" className={`m-tab ${tab === 'alphabet' ? 'active' : ''}`} onClick={() => setTab('alphabet')}><BookOpen size={18} /><span>Lettura</span></button>
-        <button type="button" className={`m-tab ${tab === 'builder' ? 'active' : ''}`} onClick={() => setTab('builder')}><Layers size={18} /><span>Grammatica</span></button>
-        <button type="button" className={`m-tab ${tab === 'lexicon' ? 'active' : ''}`} onClick={() => setTab('lexicon')}><List size={18} /><span>Lessico</span></button>
-        <button type="button" className={`m-tab ${tab === 'dialogues' ? 'active' : ''}`} onClick={() => setTab('dialogues')}><MessageCircle size={18} /><span>Dialoghi</span></button>
-        <button type="button" className={`m-tab ${tab === 'practice' ? 'active' : ''}`} onClick={() => setTab('practice')}><Headphones size={18} /><span>Live AI</span></button>
-        <button type="button" className={`m-tab ${tab === 'diary' ? 'active' : ''}`} onClick={() => setTab('diary')}><Clock size={18} /><span>Progressi</span></button>
+        <button type="button" className={\`m-tab \${tab === 'home' ? 'active' : ''}\`} onClick={() => setTab('home')}><Home size={18} /><span>Home</span></button>
+        <button type="button" className={\`m-tab \${tab === 'alphabet' ? 'active' : ''}\`} onClick={() => setTab('alphabet')}><BookOpen size={18} /><span>Lettura</span></button>
+        <button type="button" className={\`m-tab \${tab === 'writing' ? 'active' : ''}\`} onClick={() => setTab('writing')}><PenLine size={18} /><span>Scrittura</span></button>
+        <button type="button" className={\`m-tab \${tab === 'builder' ? 'active' : ''}\`} onClick={() => setTab('builder')}><Layers size={18} /><span>Grammatica</span></button>
+        <button type="button" className={\`m-tab \${tab === 'lexicon' ? 'active' : ''}\`} onClick={() => setTab('lexicon')}><List size={18} /><span>Lessico</span></button>
+        <button type="button" className={\`m-tab \${tab === 'dialogues' ? 'active' : ''}\`} onClick={() => setTab('dialogues')}><MessageCircle size={18} /><span>Dialoghi</span></button>
+        <button type="button" className={\`m-tab \${tab === 'practice' ? 'active' : ''}\`} onClick={() => setTab('practice')}><Headphones size={18} /><span>Live AI</span></button>
+        <button type="button" className={\`m-tab \${tab === 'diary' ? 'active' : ''}\`} onClick={() => setTab('diary')}><Clock size={18} /><span>Progressi</span></button>
       </nav>
 
       {/* BOTTOM SHEET 1: CONTESTO, LIVELLO & LEGGIBILITÀ */}
