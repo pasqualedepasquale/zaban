@@ -42,3 +42,12 @@ Tutte le principali evoluzioni progettuali, didattiche e tecniche realizzate fin
 ## `v1.0 – v1.7` — Fondamenta & Identità Visiva
 - App React modulare (*Live*, *Lettura & Alfabeto*, *Costruttore SOV*, *Lessico Vivo*, *Diario*) con pipeline `build.py` + `esbuild` e auto-deploy su GitHub Pages.
 - Identità visiva editoriale iraniana contemporanea (palette calda desaturata, Prugna, Blu Lapislazzuli, tipografia *Vazirmatn* + *Space Grotesk* + *Lora*), monogramma ad arco ogivale e sfondo generativo *Girih* animato in modalità Live.
+
+
+## 2.9.0 — Adaptive learning and guided experience
+- Removed the standalone Review destination and the separate “words to review” dashboard metric; retrieval practice is integrated across learning.
+- Added a learning assistant with guided-step highlighting, explanations, language curiosities and adaptive next-activity suggestions.
+- Added scheduled lexical encounters using progressively spaced intervals.
+- Refined Home cards, compacted Personal Lexicon cards, reduced Reading exercise height and made completion progression explicit.
+- Reworked Grammar into collapsible groups with a persistent sentence composer.
+- Made Gemini setup and microphone guidance discoverable from Dialogues and Progress.

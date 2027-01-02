@@ -36,7 +36,7 @@ function buildSupplementalLexicon() {
 }
 
 let SUPPLEMENTAL_LEXICON = [];
-const M_LABELS = ['Da ripassare', 'In corso', 'Acquisito'];
+const M_LABELS = ['In consolidamento', 'In corso', 'Acquisito'];
 const LEVELS = [
   { num: 1, name: 'Fondamenta', desc: 'SOV, presente/passato, negazione e frasi base' },
   { num: 2, name: 'Quotidiano', desc: 'Verbi composti, caffè, lavoro, telefonate e dāshtan' },
@@ -347,6 +347,24 @@ export default function App() {
   const [globalCtx, setGlobalCtx] = useState('all');
   const guidedStep = Math.min(4, Math.max(0, Number(state.guidedStep) || 0));
   const guidedStepInfo = GUIDED_STEPS[guidedStep];
+  const duePracticeItems = state.lexicon.filter((x) => x.nextPracticeAt && new Date(x.nextPracticeAt).getTime() <= Date.now()).length;
+  const adaptiveFocus = state.errors.length > 0
+    ? { title: 'Rinforziamo la costruzione delle frasi', text: 'Riparti dagli errori recenti: un piccolo esercizio mirato aiuta a trasformarli in automatismi.', tab: 'builder' }
+    : duePracticeItems > 0
+      ? { title: 'Riattiviamo il lessico già incontrato', text: 'Alcune espressioni sono pronte per essere richiamate in un nuovo contesto.', tab: 'lexicon' }
+      : state.quizStats.attempts > 0 && (state.quizStats.correct / state.quizStats.attempts) < 0.72
+        ? { title: 'Costruiamo un po’ di sicurezza', text: 'Una breve sessione di frasi guidate può consolidare la struttura SOV.', tab: 'builder' }
+        : { title: 'Continua dal prossimo passo', text: 'Alterniamo riconoscimento, ascolto e produzione: ogni attività riattiva ciò che hai già incontrato.', tab: guidedStepInfo.tab };
+  const coachCopy = {
+    home: ['Il percorso non è una lista di capitoli da spuntare: ogni tappa prepara la successiva e riporta in gioco ciò che hai già imparato.', 'Curiosità: nel persiano parlato le vocali brevi spesso non si scrivono. Per questo imparare a riconoscere le parole nel contesto è importante quanto conoscere le lettere.'],
+    alphabet: ['Stai allenando il riconoscimento immediato tra forma scritta e suono. La tappa successiva è il Lessico: le parole diventano materiale da usare, non un elenco da memorizzare.', 'Curiosità: molte parole si riconoscono più facilmente quando le incontri dentro una frase o una situazione.'],
+    writing: ['Qui osservi come le lettere cambiano forma e si legano tra loro. È un laboratorio grafico complementare alla Lettura, non un passaggio da superare in fretta.', 'Curiosità: alcune lettere persiane non si collegano alla lettera successiva: il loro comportamento cambia la forma della parola.'],
+    lexicon: ['Il Lessico personale raccoglie parole e frasi nate sia dal percorso sia dalle tue aggiunte. Le espressioni tornano negli esercizi e nei dialoghi, così il richiamo è distribuito.', 'Curiosità: nel parlato di Teheran una stessa intenzione può essere espressa in modo più breve e informale rispetto al persiano scritto.'],
+    builder: ['Componi la frase per blocchi: il persiano segue normalmente l’ordine soggetto–oggetto–verbo. Cambiare contesto e verbo ti fa vedere come la struttura resta riconoscibile.', 'Curiosità: il verbo tende a stare alla fine della frase: è una delle chiavi per capire il ritmo del persiano.'],
+    dialogues: ['In questa fase i Dialoghi funzionano come ascolto guidato: prima riconosci la domanda, poi confronti una risposta naturale e infine provi a imitarla.', 'Curiosità: le forme colloquiali di Teheran spesso accorciano o fondono suoni che nella scrittura standard restano distinti.'],
+    practice: ['Qui metti insieme ascolto, lessico e grammatica in una conversazione libera. Puoi tornare alle tappe precedenti in qualsiasi momento.', 'Curiosità: una conversazione efficace non richiede frasi perfette: conta riuscire a farsi capire e correggersi strada facendo.'],
+    diary: ['Questa dashboard mostra come si sta costruendo la tua competenza. Il richiamo delle conoscenze è distribuito nelle attività: non serve una sezione separata di ripasso.', 'Il percorso è adattivo: errori, esercizi e parole incontrate aiutano a scegliere il prossimo allenamento.']
+  }[tab] || ['Ogni attività contribuisce alla tua competenza complessiva.', 'Torna alle tappe precedenti quando vuoi: imparare una lingua è un processo cumulativo.'];
   const dailyLetter = useMemo(() => {
     const letters = ALPHABET_FAMILIES.flatMap((family) => family.letters.map((letter) => ({ letter, familyName: family.name })));
     return letters[Math.floor(Date.now() / 86400000) % letters.length];
@@ -1164,7 +1182,13 @@ export default function App() {
   const cycleMastery = (id) => {
     setState((prev) => ({
       ...prev,
-      lexicon: prev.lexicon.map((x) => (x.id === id ? { ...x, mastery: (x.mastery + 1) % 3 } : x))
+      lexicon: prev.lexicon.map((x) => {
+        if (x.id !== id) return x;
+        const mastery = ((Number(x.mastery) || 0) + 1) % 3;
+        const intervals = [1, 3, 7];
+        const now = Date.now();
+        return { ...x, mastery, lastPracticedAt: new Date(now).toISOString(), nextPracticeAt: new Date(now + intervals[mastery] * 86400000).toISOString() };
+      })
     }));
   };
 
@@ -1178,7 +1202,7 @@ export default function App() {
       'Livello: 0' + activeLevelObj.num + ' ' + activeLevelObj.name + ' · Contesto: ' + activeCtxObj.label + '.',
       'Lessico personale: ' + state.lexicon.length + ' elementi · Sessioni: ' + state.history.length + ' · Lettere esplorate: ' + state.lettersStudied.length + '/32.',
       'Acquisiti: ' + (mastered.join(', ') || 'base') + '.',
-      'Da ripassare: ' + (review.join(', ') || 'base') + '.',
+      'In consolidamento: ' + (review.join(', ') || 'base') + '.',
       'Errori aperti: ' + (errors.join('; ') || 'nessuno') + '.',
       'Se è allegato zaban-conoscenza-ai.json, leggi learnerState per il dettaglio completo e usa ai_handover come riepilogo.',
       'Non inventare competenze non dimostrate. Continua con esercizi brevi, ascolto, produzione orale e correzioni gentili.'
@@ -1187,7 +1211,7 @@ export default function App() {
 
   const exportJSON = () => {
     const { apiKey: _omitApiKey, ...safeState } = state;
-    const portableBackup = { format: 'zaban-learning-backup', version: '2.8.0', exportedAt: new Date().toISOString(), learnerState: safeState, ai_handover: buildAIPrompt() };
+    const portableBackup = { format: 'zaban-learning-backup', version: '2.9.0', exportedAt: new Date().toISOString(), learnerState: safeState, ai_handover: buildAIPrompt() };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(portableBackup, null, 2)], { type: 'application/json' }));
     a.download = 'zaban-conoscenza-ai.json';
@@ -1281,6 +1305,14 @@ export default function App() {
         ))}
       </nav>
 
+      <section className="learning-coach" aria-label="Assistente del percorso">
+        <div className="learning-coach-top"><span className="coach-orbit">✳</span><div><span className="kicker">IL TUO ASSISTENTE</span><strong>{GUIDED_STEPS[guidedStep].title} · tappa {guidedStep + 1} di 5</strong></div><span className="coach-free">{GUIDED_STEPS.some((s) => s.tab === tab) && GUIDED_STEPS[guidedStep].tab === tab ? 'NEL PERCORSO' : 'ESPLORAZIONE LIBERA'}</span></div>
+        <div className="coach-stepper">{GUIDED_STEPS.map((step, index) => <button key={step.index} type="button" className={index === guidedStep ? 'current' : index < guidedStep ? 'done' : ''} onClick={() => openGuidedStep(index)} aria-label={'Vai alla tappa ' + (index + 1) + ': ' + step.title}><span>{index < guidedStep ? '✓' : index + 1}</span><small>{step.short}</small></button>)}</div>
+        <p className="coach-explanation">{coachCopy[0]}</p>
+        <details className="coach-curiosity"><summary>Perché lo stiamo facendo? · una piccola curiosità</summary><p>{coachCopy[1]}</p></details>
+        <div className="coach-next"><div><span className="kicker">IL PROSSIMO ALLENAMENTO</span><strong>{adaptiveFocus.title}</strong><p>{adaptiveFocus.text}</p></div><button type="button" className="btn-ghost sm" onClick={() => setTab(adaptiveFocus.tab)}>Vai <ArrowRight size={14}/></button></div>
+      </section>
+
       {/* PROACTIVE LEVEL-UP PROPOSAL */}
       {showUpgradePrompt && (
         <div className="signal-strip">
@@ -1343,19 +1375,18 @@ export default function App() {
               ))}
             </div>
             <div className="guided-current-label"><span className="kicker">LA TUA TAPPA</span><strong>{guidedStepInfo.title}</strong><span>{guidedStepInfo.description}</span></div>
-            <div className="home-session-flow"><span><b>02′</b> Ripasso</span><i /><span><b>03′</b> Scoperta</span><i /><span><b>03′</b> Ascolto</span><i /><span><b>02′</b> Uso</span></div>
+            <div className="home-session-flow"><span><b>02′</b> Attivazione</span><i /><span><b>03′</b> Scoperta</span><i /><span><b>03′</b> Ascolto</span><i /><span><b>02′</b> Uso</span></div>
             <button type="button" className="btn-plum home-start" onClick={() => openGuidedStep()}>{guidedStepInfo.cta} <ArrowRight size={16} /></button>
             <div className="home-footnote">Il percorso resta salvato su questo dispositivo: puoi interromperlo e riprenderlo quando vuoi.</div>
           </div>
-          <div className="home-section-heading"><div><span className="kicker">ESPLORA IN LIBERTÀ</span><h2>Le tue aree di apprendimento</h2></div><span className="home-count">07 MODULI</span></div>
+          <div className="home-section-heading"><div><span className="kicker">ESPLORA IN LIBERTÀ</span><h2>Le tue aree di apprendimento</h2></div><span className="home-count">06 MODULI</span></div>
           <div className="home-module-grid">
             <button type="button" className="home-module" onClick={() => setTab('alphabet')}><span className="home-module-icon"><BookOpen size={21}/></span><span className="home-module-title">Lettura</span><span className="home-module-desc">Riconoscere parole, suoni e combinazioni</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module" onClick={() => setTab('writing')}><span className="home-module-icon"><BookOpen size={21}/></span><span className="home-module-title">Scrittura</span><span className="home-module-desc">Lettere, forme e combinazioni</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module" onClick={() => setTab('lexicon')}><span className="home-module-icon"><List size={21}/></span><span className="home-module-title">Lessico personale</span><span className="home-module-desc">Parole, espressioni e frasi salvate</span><ArrowRight size={16} className="home-module-arrow"/></button>
-            <button type="button" className="home-module" onClick={() => setTab('builder')}><span className="home-module-icon"><Layers size={21}/></span><span className="home-module-title">Grammatica</span><span className="home-module-desc">Costruire frasi e comprenderne la struttura</span><ArrowRight size={16} className="home-module-arrow"/></button>
-            <button type="button" className="home-module" onClick={() => { setDialogueIdx(0); setTab('dialogues'); }}><span className="home-module-icon"><Headphones size={21}/></span><span className="home-module-title">Dialoghi</span><span className="home-module-desc">Ascoltare, leggere e imitare</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => setTab('builder')}><span className="home-module-icon grammar-card-mark"><i/><i/><i/></span><span className="home-module-title">Grammatica</span><span className="home-module-desc">Costruire frasi e comprenderne la struttura</span><ArrowRight size={16} className="home-module-arrow"/></button>
+            <button type="button" className="home-module" onClick={() => { setDialogueIdx(0); setTab('dialogues'); }}><span className="home-module-icon"><Headphones size={21}/></span><span className="home-module-title">Dialoghi</span><span className="home-module-desc">Ascolto guidato, comprensione e imitazione</span><ArrowRight size={16} className="home-module-arrow"/></button>
             <button type="button" className="home-module home-module-featured" onClick={() => setTab('practice')}><span className="home-module-icon"><Mic size={21}/></span><span className="home-module-title">Live Speaking</span><span className="home-module-desc">Mettere in pratica ciò che sai con l'AI</span><ArrowRight size={16} className="home-module-arrow"/></button>
-            <button type="button" className="home-module" onClick={() => { setLexMasteryFilter('0'); setTab('lexicon'); }}><span className="home-module-icon"><Brain size={21}/></span><span className="home-module-title">Ripasso</span><span className="home-module-desc">Ritrovare e consolidare le parole</span><ArrowRight size={16} className="home-module-arrow"/></button>
           </div>
           <p className="home-learning-note">Il percorso guidato ti propone il prossimo passo. Puoi interromperlo in qualsiasi momento, esplorare le altre sezioni o aggiungere una parola al tuo lessico: tutto confluisce nel tuo lessico personale.</p>
         </section>
@@ -1387,8 +1418,8 @@ export default function App() {
 
       {/* ===================== 02 · LETTURA & ALFABETO ===================== */}
       {tab === 'alphabet' && (
-        <section className="view-enter" style={selectedLetter ? { paddingBottom: 340 } : undefined}>
-          <div className="drill-band action-stage">
+        <section className="view-enter reading-view">
+          <div className="drill-band action-stage reading-stage">
             <MuqarnasStagePattern />
             <div className="row between" style={{ width: '100%' }}>
               <span className="kicker" style={{ margin: 0 }}>Percorso di lettura · {CONTEXTS.find((c) => c.id === activeDrill.ctx)?.label || 'Alfabeto'}</span>
@@ -1413,7 +1444,7 @@ export default function App() {
                     completed.add(activeDrill.fa);
                     setState((prev) => ({ ...prev, readingCompleted: [...completed] }));
                     if (filteredDrills.every((drill) => completed.has(drill.fa))) {
-                      window.setTimeout(() => openGuidedStep(1), 900);
+                      notify('Lettura completata: hai riconosciuto tutte le parole di questa tappa. Quando vuoi, il prossimo passo è il Lessico personale.');
                     } else {
                       window.setTimeout(() => { setDrillIdx((i) => Math.min(i + 1, drillDeck.length - 1)); setDrillFeedback(null); setShowParts(false); }, 750);
                     }
@@ -1444,7 +1475,7 @@ export default function App() {
           </div>
           <div className="reading-progress-row">
             <span>{(state.readingCompleted || []).filter((fa) => filteredDrills.some((d) => d.fa === fa)).length} / {filteredDrills.length} parole riconosciute</span>
-            <button type="button" className="btn-ghost sm" onClick={() => openGuidedStep(1)}>Vai alle parole <ArrowRight size={14}/></button>
+            <button type="button" className="btn-ghost sm" onClick={() => openGuidedStep(1)}>Prossima tappa · Lessico <ArrowRight size={14}/></button>
           </div>
           <GuidedNextStep number={2} title="Dalle lettere alle parole" description="Ora che hai iniziato a riconoscere la scrittura, incontriamo le espressioni che userai davvero ogni giorno." button="Continua con le parole" onClick={() => openGuidedStep(1)} />
         </section>
@@ -1672,7 +1703,8 @@ export default function App() {
                 <p className="diag-body" style={{ margin: 0 }}>{sovData.note}</p>
               </div>
 
-              <div className="ctrl-columns">
+              <details className="grammar-accordion"><summary>Struttura della frase · soggetto, tempo e polarità</summary>
+              <div className="ctrl-columns grammar-options-grid">
                 <div className="ctrl-group">
                   <div className="kicker">Soggetto</div>
                   <div className="row">{SUBJECTS.map((s) => <button key={s.id} type="button" className={`opt-link ${subjId === s.id ? 'active' : ''}`} onClick={() => setSubjId(s.id)}>{s.label} ({s.it})</button>)}</div>
@@ -1692,13 +1724,14 @@ export default function App() {
                   <div className="kicker">Tempo</div>
                   <div className="row">{TIME_MARKERS.map((t) => <button key={t.id} type="button" className={`opt-link ${timeId === t.id ? 'active' : ''}`} onClick={() => setTimeId(t.id)}>{t.spoken || '—'}</button>)}</div>
                 </div>
-              </div>
+              </div></details>
 
+              <details className="grammar-accordion grammar-context" open><summary>Contesto e parole · scegli cosa vuoi dire</summary>
               <div className="ctrl-columns grammar-select-grid">
                 <label className="ctrl-group"><span className="kicker">Contesto della frase</span><select className="quick-select" value={builderContextFilter} onChange={(e) => { setBuilderContextFilter(e.target.value); const next = e.target.value === 'all' ? VERBS : VERBS.filter((v) => v.ctx.includes(e.target.value)); if (next.length) { setVerbId(next[0].id); setObjId(next[0].objects[0].id); } }}><option value="all">Tutti i contesti</option>{CONTEXTS.filter((c) => c.id !== 'all').map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
                 <label className="ctrl-group"><span className="kicker">Verbo ({availVerbs.length})</span><select className="quick-select" value={activeVerb.id} onChange={(e) => { const next = availVerbs.find((v) => v.id === e.target.value); if (next) { setVerbId(next.id); setObjId(next.objects[0].id); } }}>{availVerbs.map((v) => <option key={v.id} value={v.id}>{v.inf} · {v.meaning}</option>)}</select></label>
                 <label className="ctrl-group"><span className="kicker">Parola / complemento</span><select className="quick-select" value={activeObj.id} onChange={(e) => setObjId(e.target.value)}>{activeVerb.objects.map((o) => <option key={o.id} value={o.id}>{o.spoken} · {o.it}</option>)}</select></label>
-              </div>
+              </div></details>
             </>
           )}
 
@@ -1905,7 +1938,7 @@ export default function App() {
           </div>
 
           <div className="sub-nav" style={{ marginBottom: 12 }}>
-            {[['all', 'Tutte'], ['0', 'Da ripassare'], ['1', 'In corso'], ['2', 'Acquisite']].map(([val, lbl]) => (
+            {[['all', 'Tutte'], ['0', 'In consolidamento'], ['1', 'In corso'], ['2', 'Acquisite']].map(([val, lbl]) => (
               <button key={val} type="button" className={`sub-link ${lexMasteryFilter === val ? 'active' : ''}`} onClick={() => setLexMasteryFilter(val)}>
                 {lbl}
               </button>
@@ -1949,7 +1982,7 @@ export default function App() {
         const item = deck[dialogueIdx % deck.length];
         return (
           <section className="view-enter dialogue-view">
-            <div className="dialogue-heading"><span className="kicker">DIALOGHI DI TEHERAN</span><h1>Ascolta, capisci, ripeti.</h1><p>Una battuta alla volta. Prima ascolti il dialogo, poi scopri la risposta e provi a imitarla.</p></div>
+            <div className="dialogue-heading"><span className="kicker">DIALOGHI DI TEHERAN</span><h1>Ascolta, capisci, ripeti.</h1><p>In questa fase lavoriamo soprattutto sull’ascolto guidato: riconosci le battute, comprendi le risposte e prova a imitarle.</p><button type="button" className="btn-ghost dialogue-settings-link" onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }}><Settings size={15}/> Configura AI e microfono</button></div>
             <div className="dialogue-card action-stage">
               <MuqarnasStagePattern />
               <div className="row between"><span className="kicker">EPISODIO · {String(dialogueIdx + 1).padStart(2, '0')} / {deck.length}</span><span className="home-level">Teheran · parlato</span></div>
@@ -1998,7 +2031,7 @@ export default function App() {
         <section className="view-enter progress-view">
           <div className="progress-heading row between">
             <div><span className="kicker">IL TUO PERCORSO</span><h1>Progressi</h1><p>Quello che impari, passo dopo passo.</p></div>
-            <button type="button" className="icon-trigger progress-settings" onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }} aria-label="Apri impostazioni"><Settings size={19}/></button>
+            <button type="button" className="btn-ghost progress-settings-button" onClick={() => { setKeyDraft(state.apiKey); setSettingsOpen(true); }}><Settings size={16}/> Impostazioni e AI</button>
           </div>
           <div className="kpi-band action-stage">
             <MuqarnasStagePattern />
@@ -2007,9 +2040,8 @@ export default function App() {
             <div><div className="kicker">Accuratezza</div><div className="kpi-num">{acc}</div></div>
             <div><div className="kicker">Lettere</div><div className="kpi-num">{state.lettersStudied.length}/32</div></div>
           </div>
-          <div className="progress-summary-grid">
-            <div className="editorial-block"><span className="kicker">LESSICO PERSONALE</span><strong className="progress-big">{state.lexicon.length}</strong><p>Parole, espressioni e frasi raccolte nel tempo.</p><button type="button" className="btn-ghost sm" onClick={() => setTab('lexicon')}>Apri il lessico <ArrowRight size={13}/></button></div>
-            <div className="editorial-block"><span className="kicker">DA RIPASSARE</span><strong className="progress-big">{state.lexicon.filter((x) => x.mastery === 0).length}</strong><p>Elementi che meritano un nuovo passaggio.</p><button type="button" className="btn-ghost sm" onClick={() => { setLexMasteryFilter('0'); setTab('lexicon'); }}>Ripassa ora <ArrowRight size={13}/></button></div>
+          <div className="progress-summary-grid progress-summary-single">
+            <div className="editorial-block"><span className="kicker">LESSICO PERSONALE</span><strong className="progress-big">{state.lexicon.length}</strong><p>Parole, espressioni e frasi raccolte nel tempo. Ogni incontro le rimette in circolo e le rende più familiari.</p><button type="button" className="btn-ghost sm" onClick={() => setTab('lexicon')}>Apri il lessico <ArrowRight size={13}/></button></div>
           </div>
           <div className="backup-card">
             <div><span className="kicker">LA TUA CONOSCENZA, SEMPRE TUA</span><h2>Porta ZABĀN con te.</h2><p>Esporta il tuo percorso, il lessico e i progressi in un file leggibile anche da Gemini e da altri strumenti di AI.</p></div>
@@ -2104,13 +2136,14 @@ export default function App() {
               <button type="button" className="btn-ghost sm" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
             </div>
             <p className="diag-body" style={{ marginBottom: 12 }}>Preferenze e servizi collegati a ZABĀN. Le opzioni tecniche sono raccolte qui, senza occupare la dashboard dei progressi.</p>
-            <details className="settings-advanced"><summary>AI Live, voce e impostazioni avanzate</summary>
+            <details open className="settings-advanced"><summary>Collega AI e abilita la voce</summary>
+            <p className="settings-help">Per valutare la pronuncia e usare la registrazione serve una Gemini API key. Per registrare, consenti anche l’accesso al microfono quando Safari lo richiede.</p>
             <div style={{ marginBottom: 14 }}>
               <a className="inline-audio" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
                 <ExternalLink size={13} /> Apri Google AI Studio (gratis)
               </a>
             </div>
-            <input type="password" className="line-input" style={{ width: '100%', marginBottom: 12 }} value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} placeholder="Incolla AIza..." />
+            <label className="settings-key-label">Gemini API key<input type="password" className="line-input" style={{ width: '100%', marginTop: 7, marginBottom: 12 }} value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} placeholder="Incolla la tua chiave AIza..." /></label>
             {(() => {
               const packInfo = getOfflinePackStatus();
               return (

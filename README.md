@@ -101,3 +101,14 @@ ZABĀN è costruito in **React** (compilato con **esbuild** tramite `build.py`) 
 - Espansione del corpus offline (nuovi verbi composti, dialoghi guidati e frasi quotidiane).
 - Sincronizzazione automatica multi-file dello zip di deploy verso GitHub Pages.
 - Supporto opzionale a provider AI alternativi nelle Impostazioni (BYOK multi-provider).
+
+
+## ZABĀN 2.9 · Adaptive learning and guided experience
+
+- The learning map has six areas: Reading, Writing, Personal Lexicon, Grammar, Dialogues and Live Speaking. Review is integrated into learning activities rather than presented as a separate destination.
+- A learning assistant explains the purpose of each step, offers short language notes and highlights the current guided stage.
+- Adaptive recommendations use recent errors, exercise accuracy and scheduled lexical encounters to suggest the next useful activity.
+- Personal-lexicon practice records the last encounter and schedules the next one at an increasing interval.
+- Reading remains on the completed exercise and explains why Personal Lexicon is the next guided step; progression is explicit.
+- Grammar controls are grouped into compact accordions, with the sentence preview kept visible while composing.
+- AI setup is visible from Progress and Dialogues; microphone access remains subject to Safari/iOS permission.
