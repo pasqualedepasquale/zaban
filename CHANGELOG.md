@@ -4,6 +4,17 @@ Tutte le principali evoluzioni progettuali, didattiche e tecniche realizzate fin
 
 ---
 
+## `v2.8` — Learning Experience, Scrittura & Dialoghi Attivi
+- **Navigazione più essenziale**: rimosso il doppio accesso rapido a cattura e impostazioni dall’header; le impostazioni sono raggiungibili dalla dashboard Progressi.
+- **Progressi come dashboard**: la pagina mostra livello, sessioni, accuratezza, lettere esplorate, lessico personale e ripasso; i dettagli tecnici sono raccolti nelle impostazioni avanzate.
+- **Lettura e Scrittura separate**: la Lettura diventa una sequenza di esercizi di comprensione; la Scrittura ospita le famiglie alfabetiche, le quattro forme contestuali e una lettera del giorno.
+- **Percorso guidato con completamento**: le parole riconosciute vengono memorizzate; dopo aver completato il set si passa automaticamente al Lessico, con possibilità esplicita di saltare la tappa.
+- **Lessico personale**: parole, espressioni e frasi; indice alfabetico laterale per saltare direttamente ai gruppi di iniziale e schede più compatte.
+- **Dialoghi attivi**: ascolto consecutivo di domanda e risposta, traduzione italiana, rivelazione della risposta, registrazione della propria voce e feedback AI su trascrizione e pronuncia.
+- **Backup per strumenti AI**: esportazione portabile `zaban-conoscenza-ai.json` con stato completo e riepilogo `ai_handover`, senza API key; ripristino con unione del lessico.
+- **Versione applicativa**: `2.8.0`.
+
+
 ## `v2.4` — Architettura Audio Separata & Sicurezza Backup
 - **Pacchetto audio esterno disaccoppiato (`zaban-audio-pack.json`)**: separati i 90 clip MP3 neurali di Teheran dal bundle principale, riportando `index.html` a **~403 KB**; il pacchetto viene caricato in background una sola volta e salvato offline in **IndexedDB**.
 - **Backup JSON sicuro**: `exportJSON` esclude sempre la `apiKey` dal file `zaban_backup.json` e `importJSON` preserva la chiave locale del dispositivo.
