@@ -1372,11 +1372,30 @@ export default function App() {
             )}
           </div>
 
-          <div className="alphabet-hint">
-            <BookOpen size={13} />
-            <span>Tocca un carattere nella sua famiglia per aprire la scheda contestuale, gli esempi e l’ascolto.</span>
+          <div className="reading-footer">
+            <div><span className="kicker">VUOI APPROFONDIRE LA SCRITTURA?</span><p>Le forme delle lettere e le loro combinazioni hanno uno spazio dedicato, separato dagli esercizi di lettura.</p></div>
+            <button type="button" className="btn-ghost sm" onClick={() => setTab('writing')}>Apri Scrittura <ArrowRight size={14}/></button>
           </div>
+          <div className="reading-progress-row">
+            <span>{(state.readingCompleted || []).filter((fa) => filteredDrills.some((d) => d.fa === fa)).length} / {filteredDrills.length} parole riconosciute</span>
+            <button type="button" className="btn-ghost sm" onClick={() => openGuidedStep(1)}>Vai alle parole <ArrowRight size={14}/></button>
+          </div>
+          <GuidedNextStep number={2} title="Dalle lettere alle parole" description="Ora che hai iniziato a riconoscere la scrittura, incontriamo le espressioni che userai davvero ogni giorno." button="Continua con le parole" onClick={() => openGuidedStep(1)} />
+        </section>
+      )}
 
+      {/* ===================== SCRITTURA · LETTERE E FORME ===================== */}
+      {tab === 'writing' && (
+        <section className="view-enter writing-view" style={selectedLetter ? { paddingBottom: 340 } : undefined}>
+          <div className="writing-intro action-stage">
+            <span className="kicker">LABORATORIO DI SCRITTURA</span>
+            <h1>Le lettere prendono forma.</h1>
+            <p>Esplora ogni carattere, le sue quattro forme e il modo in cui si collega alle lettere vicine. Tocca una lettera per vedere esempi reali e ascoltarli.</p>
+            <div className="writing-progress"><strong>{state.lettersStudied.length} / 32</strong><span>lettere già esplorate</span></div>
+          </div>
+          <div className="writing-layout">
+            <div className="writing-families">
+              <div className="alphabet-hint"><BookOpen size={13}/><span>Le famiglie raggruppano lettere con suoni uguali o simili. Le forme cambiano in base alla posizione nella parola.</span></div>
           {ALPHABET_FAMILIES.map((fam) => {
             const isFamOpen = Boolean(selectedLetter && popoverAnchor?.familyName === fam.name);
             return (
@@ -1394,7 +1413,7 @@ export default function App() {
                         key={lt.ch}
                         type="button"
                         aria-expanded={isSel}
-                        className={`l-tile ${isSel ? 'active' : ''} ${!isSel && inCtx ? 'ctx-hit' : ''}`}
+                        id={`writing-letter-${lt.ch}`} className={`l-tile ${isSel ? 'active' : ''} ${!isSel && inCtx ? 'ctx-hit' : ''}`}
                         onClick={(e) => openLetterPopover(lt, fam.name, e.currentTarget)}
                       >
                         <span className="lg">{lt.ch}</span>
@@ -1528,7 +1547,11 @@ export default function App() {
               </div>
             );
           })}
-          <GuidedNextStep number={2} title="Dalle lettere alle parole" description="Ora che hai iniziato a riconoscere la scrittura, incontriamo le espressioni che userai davvero ogni giorno." button="Continua con le parole" onClick={() => openGuidedStep(1)} />
+            </div>
+            <aside className="writing-index" aria-label="Indice rapido delle lettere">
+              {[...new Set(ALPHABET_FAMILIES.flatMap((fam) => fam.letters.map((lt) => lt.ch)))].map((ch) => <button key={ch} type="button" onClick={() => document.getElementById('writing-letter-' + ch)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{ch}</button>)}
+            </aside>
+          </div>
         </section>
       )}
 
